@@ -82,7 +82,7 @@ export function SetupPanel({
               }`}
             >
               <Users className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Corrida (2 a 4)</span>
+              <span>Corrida (2 a 6)</span>
             </button>
           </div>
         </div>
@@ -91,21 +91,22 @@ export function SetupPanel({
         {mode === 'multi' && (
           <div className="space-y-2">
             <label className="block text-xs font-semibold text-[#334155]">
-              Quantidade de participantes
+              Quantidade de jogadores (2 a 6)
             </label>
-            <div className="grid grid-cols-3 gap-2">
-              {[2, 3, 4].map((count) => (
+            <div className="grid grid-cols-5 gap-1.5">
+              {[2, 3, 4, 5, 6].map((count) => (
                 <button
                   key={count}
                   type="button"
                   onClick={() => onPlayerCountChange(count)}
-                  className={`py-2 px-2.5 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
+                  aria-label={`${count} jogadores`}
+                  className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-colors tabular-nums whitespace-nowrap shrink-0 ${
                     playerCount === count
                       ? 'bg-[#2563EB] text-white border-[#2563EB]'
                       : 'bg-[#F8FAFC] text-[#334155] border-[#D9E2EC] hover:border-[#94A3B8]'
                   }`}
                 >
-                  {count} Jogadores
+                  {count} Jog.
                 </button>
               ))}
             </div>

@@ -330,11 +330,30 @@ function getMultiPawnOffsets(count: number): Array<{ dx: number; dy: number }> {
       { dx: 0, dy: 10 },
     ];
   }
+  if (count === 4) {
+    return [
+      { dx: -15, dy: -6 },
+      { dx: 15, dy: -4 },
+      { dx: -13, dy: 10 },
+      { dx: 15, dy: 12 },
+    ];
+  }
+  if (count === 5) {
+    return [
+      { dx: -15, dy: -8 },
+      { dx: 15, dy: -8 },
+      { dx: -20, dy: 9 },
+      { dx: 0, dy: 11 },
+      { dx: 20, dy: 9 },
+    ];
+  }
   return [
-    { dx: -15, dy: -6 },
-    { dx: 15, dy: -4 },
-    { dx: -13, dy: 10 },
-    { dx: 15, dy: 12 },
+    { dx: -20, dy: -9 },
+    { dx: 0, dy: -11 },
+    { dx: 20, dy: -9 },
+    { dx: -20, dy: 10 },
+    { dx: 0, dy: 12 },
+    { dx: 20, dy: 10 },
   ];
 }
 
@@ -371,6 +390,7 @@ export function RaceBoard({
     .flatMap(([spaceIdx, occupants]) => {
       const base = getSpaceCenter(spaceIdx);
       const offsets = getMultiPawnOffsets(occupants.length);
+      const scale = occupants.length === 1 ? 1 : occupants.length >= 5 ? 0.74 : 0.84;
       return occupants.map(({ player, isActive }, slotIdx) => {
         const offset = offsets[slotIdx % offsets.length];
         return {
@@ -378,7 +398,7 @@ export function RaceBoard({
           isActive,
           px: base.x + offset.dx,
           py: base.y + offset.dy,
-          scale: occupants.length === 1 ? 1 : 0.84,
+          scale,
         };
       });
     })

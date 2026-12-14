@@ -133,6 +133,8 @@ export const PLAYER_PRESETS: Array<{
   { defaultName: 'Jogador 2', botDefaultName: 'IA Timóteo', colorHex: '#B45309', tokenShape: 'anchor' },
   { defaultName: 'Jogador 3', botDefaultName: 'IA Priscila', colorHex: '#047857', tokenShape: 'dove' },
   { defaultName: 'Jogador 4', botDefaultName: 'IA Barnabé', colorHex: '#BE123C', tokenShape: 'star' },
+  { defaultName: 'Jogador 5', botDefaultName: 'IA Rute', colorHex: '#7C3AED', tokenShape: 'scroll' },
+  { defaultName: 'Jogador 6', botDefaultName: 'IA Estevão', colorHex: '#0F766E', tokenShape: 'compass' },
 ];
 
 export const TOTAL_BEADS = 72;
