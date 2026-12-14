@@ -1,0 +1,193 @@
+import { BoardSpace, CategoryId, CategoryMeta, DifficultyId, DifficultyMeta, TokenShape } from '../types/game';
+
+export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
+  antigo: {
+    id: 'antigo',
+    name: 'Personagens do Antigo Testamento',
+    shortName: 'Antigo Testamento',
+    description: 'Patriarcas, juízes, reis, profetas e mulheres de fé antes de Cristo.',
+    colorHex: '#FACC15',
+    colorSoftHex: '#FEF9C3',
+    colorDarkHex: '#854D0E',
+    textColorHex: '#17212B',
+    beadLetter: 'AT',
+  },
+  novo: {
+    id: 'novo',
+    name: 'Personagens do Novo Testamento',
+    shortName: 'Novo Testamento',
+    description: 'Apóstolos, discípulos, evangelistas e personagens dos Evangelhos e Atos.',
+    colorHex: '#2563EB',
+    colorSoftHex: '#DBEAFE',
+    colorDarkHex: '#1E40AF',
+    textColorHex: '#FFFFFF',
+    beadLetter: 'NT',
+  },
+  doutrinas: {
+    id: 'doutrinas',
+    name: 'Doutrinas',
+    shortName: 'Doutrinas',
+    description: 'Ensinamentos fundamentais sobre salvação, graça, fé, Espírito Santo e Escrituras.',
+    colorHex: '#DB2777',
+    colorSoftHex: '#FCE7F3',
+    colorDarkHex: '#9D174D',
+    textColorHex: '#FFFFFF',
+    beadLetter: 'D',
+  },
+  complete: {
+    id: 'complete',
+    name: 'Complete',
+    shortName: 'Complete',
+    description: 'Complete versículos, promessas e declarações marcantes da Bíblia.',
+    colorHex: '#059669',
+    colorSoftHex: '#D1FAE5',
+    colorDarkHex: '#065F46',
+    textColorHex: '#FFFFFF',
+    beadLetter: 'C',
+  },
+  numeros: {
+    id: 'numeros',
+    name: 'Números',
+    shortName: 'Números',
+    description: 'Referências bíblicas (parciais ou completas), quantidades, dias e medidas.',
+    colorHex: '#DC2626',
+    colorSoftHex: '#FEE2E2',
+    colorDarkHex: '#991B1B',
+    textColorHex: '#FFFFFF',
+    beadLetter: 'N',
+  },
+  lugares: {
+    id: 'lugares',
+    name: 'Lugares',
+    shortName: 'Lugares',
+    description: 'Nomes de ruas, montes, cidades, rios, mares e regiões bíblicas.',
+    colorHex: '#7C3AED',
+    colorSoftHex: '#EDE9FE',
+    colorDarkHex: '#5B21B6',
+    textColorHex: '#FFFFFF',
+    beadLetter: 'L',
+  },
+  desafio: {
+    id: 'desafio',
+    name: 'Desafio Extra',
+    shortName: 'Desafio Extra',
+    description: 'Casinhas em menor número com perguntas um pouco mais desafiadoras.',
+    colorHex: '#A16207',
+    colorSoftHex: '#FEF3C7',
+    colorDarkHex: '#713F12',
+    textColorHex: '#FFFFFF',
+    beadLetter: 'EX',
+  },
+};
+
+export const CATEGORY_LIST: CategoryMeta[] = [
+  CATEGORIES.antigo,
+  CATEGORIES.novo,
+  CATEGORIES.doutrinas,
+  CATEGORIES.complete,
+  CATEGORIES.numeros,
+  CATEGORIES.lugares,
+  CATEGORIES.desafio,
+];
+
+export const STANDARD_CATEGORIES: CategoryId[] = [
+  'antigo',
+  'novo',
+  'doutrinas',
+  'complete',
+  'numeros',
+  'lugares',
+];
+
+export const DIFFICULTIES: Record<DifficultyId, DifficultyMeta> = {
+  criancas: {
+    id: 'criancas',
+    name: 'Crianças',
+    description: 'Histórias clássicas, personagens conhecidos e perguntas acessíveis.',
+  },
+  discipulos: {
+    id: 'discipulos',
+    name: 'Discípulos',
+    description: 'Conhecimento intermediário, referências parciais e doutrinas centrais.',
+  },
+  mestres: {
+    id: 'mestres',
+    name: 'Mestres',
+    description: 'Referências completas, detalhes históricos, ruas específicas e teologia aprofundada.',
+  },
+};
+
+export const DIFFICULTY_LIST: DifficultyMeta[] = [
+  DIFFICULTIES.criancas,
+  DIFFICULTIES.discipulos,
+  DIFFICULTIES.mestres,
+];
+
+export const PLAYER_PRESETS: Array<{
+  defaultName: string;
+  botDefaultName: string;
+  colorHex: string;
+  tokenShape: TokenShape;
+}> = [
+  { defaultName: 'Jogador 1', botDefaultName: 'IA Lucas', colorHex: '#1D4ED8', tokenShape: 'crown' },
+  { defaultName: 'Jogador 2', botDefaultName: 'IA Timóteo', colorHex: '#B45309', tokenShape: 'anchor' },
+  { defaultName: 'Jogador 3', botDefaultName: 'IA Priscila', colorHex: '#047857', tokenShape: 'dove' },
+  { defaultName: 'Jogador 4', botDefaultName: 'IA Barnabé', colorHex: '#BE123C', tokenShape: 'star' },
+];
+
+export const TOTAL_BEADS = 100;
+export const FINISH_INDEX = 101;
+
+// Posições exatas das 3 casas pretas (perde 1 rodada)
+const BLACK_SPACES = new Set<number>([24, 56, 84]);
+
+// Posições exatas das 8 casas brancas (carta surpresa)
+const WHITE_SPACES = new Set<number>([8, 19, 32, 45, 61, 73, 88, 95]);
+
+// Posições exatas das 5 casas da categoria Desafio Extra (menor quantidade)
+const DESAFIO_SPACES = new Set<number>([14, 37, 65, 79, 98]);
+
+/**
+ * Gera um tabuleiro de 100 bolinhas:
+ * - 84 casinhas distribuídas igualmente (14 de cada uma das 6 categorias principais)
+ * - 5 casinhas da categoria Desafio Extra (perguntas um pouco mais difíceis)
+ * - 3 casas pretas (perde 1 rodada)
+ * - 8 casas brancas (carta surpresa)
+ */
+export function buildBoardSpaces(): BoardSpace[] {
+  const spaces: BoardSpace[] = [{ index: 0, kind: 'start' }];
+
+  const cycleOrders: CategoryId[][] = [
+    ['antigo', 'novo', 'complete', 'lugares', 'numeros', 'doutrinas'],
+    ['lugares', 'antigo', 'numeros', 'novo', 'doutrinas', 'complete'],
+    ['complete', 'doutrinas', 'antigo', 'lugares', 'novo', 'numeros'],
+    ['novo', 'numeros', 'lugares', 'complete', 'antigo', 'doutrinas'],
+    ['doutrinas', 'complete', 'novo', 'antigo', 'numeros', 'lugares'],
+    ['numeros', 'lugares', 'doutrinas', 'antigo', 'complete', 'novo'],
+  ];
+
+  let standardCounter = 0;
+
+  for (let i = 1; i <= TOTAL_BEADS; i++) {
+    if (BLACK_SPACES.has(i)) {
+      spaces.push({ index: i, kind: 'black' });
+    } else if (WHITE_SPACES.has(i)) {
+      spaces.push({ index: i, kind: 'white' });
+    } else if (DESAFIO_SPACES.has(i)) {
+      spaces.push({ index: i, kind: 'bead', category: 'desafio' });
+    } else {
+      const block = Math.floor(standardCounter / 6);
+      const posInBlock = standardCounter % 6;
+      const order = cycleOrders[block % cycleOrders.length];
+      spaces.push({
+        index: i,
+        kind: 'bead',
+        category: order[posInBlock],
+      });
+      standardCounter++;
+    }
+  }
+
+  spaces.push({ index: FINISH_INDEX, kind: 'finish' });
+  return spaces;
+}

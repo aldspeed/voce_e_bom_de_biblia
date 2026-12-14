@@ -1,0 +1,6 @@
+{
+  "name": "Jornada Bíblica",
+  "description": "Jogo de perguntas bíblicas em forma de corrida com tabuleiro de bolinhas coloridas, 6 categorias e 3 níveis de dificuldade.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
