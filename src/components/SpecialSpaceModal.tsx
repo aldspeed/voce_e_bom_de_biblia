@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, PauseCircle, Sparkles } from 'lucide-react';
 import { Player, SurpriseCard } from '../types/game';
 import { TokenIcon } from './TokenIcon';
@@ -7,6 +8,7 @@ interface SpecialSpacePanelProps {
   player: Player;
   spaceIndex: number;
   surpriseCard: SurpriseCard | null;
+  canInteract?: boolean;
   onConfirm: () => void;
 }
 
@@ -15,14 +17,22 @@ export function SpecialSpaceModal({
   player,
   spaceIndex,
   surpriseCard,
+  canInteract = true,
   onConfirm,
 }: SpecialSpacePanelProps) {
   const isBlack = kind === 'black';
   const isPositive = surpriseCard ? surpriseCard.delta > 0 : false;
+  const interactive = canInteract && !player.isBot;
 
   return (
-    <div
-      className="bg-white border-2 border-[#D9E2EC] rounded-2xl shadow-sm overflow-hidden"
+    <motion.div
+      initial={{ opacity: 0, scale: 0.94, y: 12 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.94, y: 8 }}
+      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+      className="w-full max-w-md max-h-[92vh] sm:max-h-[94%] overflow-y-auto bg-white border-2 border-[#1E293B] rounded-2xl shadow-2xl"
+      role="dialog"
+      aria-modal="true"
       aria-labelledby="special-space-title"
     >
       <div
@@ -124,8 +134,8 @@ export function SpecialSpaceModal({
           )
         )}
 
-        {!player.isBot && (
-          <div className="mt-4 pt-3 border-t border-[#E2E8F0]">
+        <div className="mt-4 pt-3 border-t border-[#E2E8F0]">
+          {interactive ? (
             <button
               type="button"
               onClick={onConfirm}
@@ -133,9 +143,13 @@ export function SpecialSpaceModal({
             >
               {isBlack ? 'Entendido' : 'Mover Personagem'}
             </button>
-          </div>
-        )}
+          ) : (
+            <p className="text-xs font-medium text-[#64748B] text-center">
+              Aguardando {player.name} confirmar...
+            </p>
+          )}
+        </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

@@ -189,6 +189,7 @@ interface BoardDiceOverlayProps {
   rollId: number;
   canRoll: boolean;
   isBotTurn: boolean;
+  isRemoteTurn?: boolean;
   playerName: string;
   onRoll: () => void;
 }
@@ -200,6 +201,7 @@ export function BoardDiceOverlay({
   rollId,
   canRoll,
   isBotTurn,
+  isRemoteTurn = false,
   playerName,
   onRoll,
 }: BoardDiceOverlayProps) {
@@ -225,14 +227,14 @@ export function BoardDiceOverlay({
           <button
             type="button"
             onClick={onRoll}
-            disabled={!canRoll || isBotTurn}
+            disabled={!canRoll || isBotTurn || isRemoteTurn}
             title={
-              canRoll && !isBotTurn
+              canRoll && !isBotTurn && !isRemoteTurn
                 ? `Lançar dado 3D sobre o tabuleiro (${playerName})`
                 : `Dado mostrando ${value}`
             }
             className={`group flex items-center gap-2.5 rounded-2xl px-3 py-2 bg-[#FFFDF7]/92 border-2 border-[#334155] shadow-md transition-transform duration-150 ${
-              canRoll && !isBotTurn
+              canRoll && !isBotTurn && !isRemoteTurn
                 ? 'cursor-pointer hover:scale-105 active:scale-95 ring-2 ring-[#2563EB]/30'
                 : 'cursor-default opacity-90'
             }`}
@@ -240,10 +242,10 @@ export function BoardDiceOverlay({
             <Dice3DCube value={value} size={42} />
             <div className="text-left pr-0.5">
               <p className="text-[11px] font-bold text-[#1E293B] leading-tight whitespace-nowrap">
-                {canRoll && !isBotTurn ? 'Lançar Dado' : `Dado: ${value}`}
+                {canRoll && !isBotTurn && !isRemoteTurn ? 'Lançar Dado' : `Dado: ${value}`}
               </p>
               <p className="text-[10px] font-medium text-[#475569] leading-tight whitespace-nowrap">
-                {canRoll && !isBotTurn ? 'Jogar no tabuleiro' : playerName}
+                {canRoll && !isBotTurn && !isRemoteTurn ? 'Jogar no tabuleiro' : playerName}
               </p>
             </div>
           </button>

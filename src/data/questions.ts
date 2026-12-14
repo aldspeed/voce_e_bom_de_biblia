@@ -1,7 +1,7 @@
-import { CategoryId, DifficultyId, Question } from '../types/game';
-import { QUESTIONS_PART_1 } from './questionsPart1';
-import { QUESTIONS_PART_2 } from './questionsPart2';
-import { QUESTIONS_PART_3 } from './questionsPart3';
+import type { CategoryId, DifficultyId, Question } from '../types/game.ts';
+import { QUESTIONS_PART_1 } from './questionsPart1.ts';
+import { QUESTIONS_PART_2 } from './questionsPart2.ts';
+import { QUESTIONS_PART_3 } from './questionsPart3.ts';
 
 export const ALL_QUESTIONS: Question[] = [
   ...QUESTIONS_PART_1,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Pause, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import { BookOpen, Pause, RotateCcw, Sparkles, Volume2, VolumeX, Wifi } from 'lucide-react';
 import {
   CATEGORIES,
   CATEGORY_LIST,
@@ -21,11 +22,13 @@ import { PlayerDraft, SetupPanel } from './components/SetupScreen';
 import { SpecialSpaceModal } from './components/SpecialSpaceModal';
 import { TokenIcon } from './components/TokenIcon';
 import { VictoryScreen } from './components/VictoryScreen';
+import { useOnlineRoom } from './hooks/useOnlineRoom';
 import {
   DifficultyId,
   GameMode,
   GameState,
   MatchRecord,
+  OnlineRoomPlayer,
   Player,
   Question,
   SurpriseCard,
@@ -39,6 +42,15 @@ const INITIAL_DRAFTS: PlayerDraft[] = PLAYER_PRESETS.map((p, idx) => ({
   difficulty: 'discipulos',
   isBot: idx === 1,
 }));
+
+function getInitialSalaCode(): string {
+  try {
+    const code = new URLSearchParams(window.location.search).get('sala');
+    return code ? code.trim().toUpperCase().slice(0, 6) : '';
+  } catch {
+    return '';
+  }
+}
 
 interface SpecialModalState {
   kind: 'black' | 'white';
@@ -55,13 +67,18 @@ interface ReactionState {
 export default function App() {
   const boardSpaces = useMemo(() => buildBoardSpaces(), []);
 
+  const [initialSala] = useState<string>(() => getInitialSalaCode());
+  const online = useOnlineRoom();
+
   // Setup configuration
   const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
-  const [mode, setMode] = useState<GameMode>('multi');
+  const [mode, setMode] = useState<GameMode>(() => (initialSala ? 'online' : 'multi'));
   const [playerCount, setPlayerCount] = useState<number>(2);
   const [globalDifficulty, setGlobalDifficulty] = useState<DifficultyId>('discipulos');
   const [individualDifficulty, setIndividualDifficulty] = useState<boolean>(false);
   const [playerDrafts, setPlayerDrafts] = useState<PlayerDraft[]>(INITIAL_DRAFTS);
+  const [onlineName, setOnlineName] = useState<string>('Jogador 1');
+  const [joinCode, setJoinCode] = useState<string>(initialSala);
 
   // UI controls & visual feedback
   const [showRules, setShowRules] = useState<boolean>(false);
@@ -92,6 +109,10 @@ export default function App() {
   const usedQuestionIdsRef = useRef<Set<string>>(new Set());
   const usedSurpriseIdsRef = useRef<Set<string>>(new Set());
   const timersRef = useRef<number[]>([]);
+  const prevOnlineRollIdRef = useRef<number>(0);
+  const prevOnlinePosRef = useRef<number | null>(null);
+  const prevOnlineReactionKeyRef = useRef<number | null>(null);
+  const recordedOnlineWinnerRef = useRef<string | null>(null);
 
   const clearScheduledTimers = useCallback(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
@@ -127,6 +148,11 @@ export default function App() {
     },
     [scheduleTimer]
   );
+
+  const handleModeChange = (nextMode: GameMode) => {
+    setMode(nextMode);
+    online.clearError();
+  };
 
   const handleUpdateDraft = (index: number, patch: Partial<PlayerDraft>) => {
     setPlayerDrafts((prev) =>
@@ -221,6 +247,82 @@ export default function App() {
     setPathTrail([]);
     setGameState('TITLE_MENU');
   }, [clearScheduledTimers]);
+
+  // Sincronização de efeitos sonoros, passos e reações na partida em rede
+  useEffect(() => {
+    const r = online.room;
+    if (!r || mode !== 'online') {
+      prevOnlineRollIdRef.current = 0;
+      prevOnlinePosRef.current = null;
+      prevOnlineReactionKeyRef.current = null;
+      recordedOnlineWinnerRef.current = null;
+      return;
+    }
+
+    if (r.gameState !== 'GAME_OVER') {
+      recordedOnlineWinnerRef.current = null;
+    }
+
+    if (r.rollId !== prevOnlineRollIdRef.current) {
+      prevOnlineRollIdRef.current = r.rollId;
+      if (r.rollId > 0) {
+        [160, 410, 660].forEach((ms) => {
+          scheduleTimer(() => {
+            soundFX.playDiceTick();
+          }, ms);
+        });
+      }
+    }
+
+    const activeOnlinePlayer = r.players[r.activePlayerIndex];
+    const currentPos = activeOnlinePlayer ? activeOnlinePlayer.position : null;
+    if (
+      (r.turnPhase === 'MOVING' ||
+        r.turnPhase === 'RETURNING' ||
+        r.turnPhase === 'SURPRISE_MOVING') &&
+      currentPos !== null &&
+      prevOnlinePosRef.current !== null &&
+      currentPos !== prevOnlinePosRef.current
+    ) {
+      const stepIdx = Math.abs(currentPos - r.previousPosition);
+      soundFX.playHop(stepIdx);
+    }
+    prevOnlinePosRef.current = currentPos;
+
+    if (r.reaction && r.reaction.key !== prevOnlineReactionKeyRef.current) {
+      prevOnlineReactionKeyRef.current = r.reaction.key;
+      if (r.reaction.type === 'correct') {
+        soundFX.playCorrect();
+      } else {
+        soundFX.playWrong();
+      }
+      triggerReaction(r.reaction.type, r.reaction.label);
+    }
+
+    if (r.gameState === 'GAME_OVER' && r.winnerId) {
+      const winPlayer = r.players.find((p) => p.id === r.winnerId);
+      const matchKey = `${r.code}:${r.winnerId}:${winPlayer?.turnsTaken ?? 0}`;
+      if (winPlayer && recordedOnlineWinnerRef.current !== matchKey) {
+        recordedOnlineWinnerRef.current = matchKey;
+        soundFX.playVictory();
+        const accuracy =
+          winPlayer.totalAnswers > 0
+            ? Math.round((winPlayer.correctAnswers / winPlayer.totalAnswers) * 100)
+            : 0;
+        const updatedHistory = saveMatchRecord({
+          id: `${Date.now()}`,
+          dateIso: new Date().toISOString(),
+          mode: 'online',
+          winnerName: winPlayer.name,
+          winnerDifficulty: winPlayer.difficulty,
+          turns: winPlayer.turnsTaken,
+          accuracyPercent: accuracy,
+          playerCount: r.players.length,
+        });
+        setHistory(updatedHistory);
+      }
+    }
+  }, [mode, online.room, scheduleTimer, triggerReaction]);
 
   const advanceTurnWithSkipCheck = useCallback(
     (updatedPlayers: Player[], fromIndex: number, prefixMessage: string) => {
@@ -684,19 +786,146 @@ export default function App() {
     turnPhase,
   ]);
 
+  const isOnlineMatch = mode === 'online' && Boolean(online.room);
+  const onlineRoom = online.room;
+  const isOnlineHost = Boolean(onlineRoom && onlineRoom.hostClientId === online.clientId);
+
+  const effectiveGameState: GameState = isOnlineMatch
+    ? onlineRoom!.gameState === 'LOBBY'
+      ? 'TITLE_MENU'
+      : onlineRoom!.gameState
+    : gameState;
+
   const previewPlayers = useMemo(() => createPlayersFromConfig(), [createPlayersFromConfig]);
-  const displayedPlayers = gameState === 'PLAYING' ? players : previewPlayers;
-  const currentPlayer = players[activePlayerIndex];
+  const effectivePlayers: Player[] = isOnlineMatch ? onlineRoom!.players : players;
+  const displayedPlayers: Player[] =
+    effectiveGameState === 'PLAYING'
+      ? effectivePlayers
+      : isOnlineMatch
+      ? onlineRoom!.players
+      : previewPlayers;
+
+  const effectiveActiveIndex = isOnlineMatch ? onlineRoom!.activePlayerIndex : activePlayerIndex;
+  const effectiveTurnPhase: TurnPhase = isOnlineMatch ? onlineRoom!.turnPhase : turnPhase;
+  const effectiveDiceValue = isOnlineMatch ? onlineRoom!.diceValue : diceValue;
+  const effectiveDiceLanded = isOnlineMatch ? onlineRoom!.diceLanded : diceLanded;
+  const effectiveRollId = isOnlineMatch ? onlineRoom!.rollId : rollId;
+  const effectiveTargetPosition = isOnlineMatch ? onlineRoom!.targetPosition : targetPosition;
+  const effectivePathTrail = isOnlineMatch ? onlineRoom!.pathTrail : pathTrail;
+  const effectiveTrailDirection = isOnlineMatch ? onlineRoom!.trailDirection : trailDirection;
+  const effectiveActiveQuestion = isOnlineMatch ? onlineRoom!.activeQuestion : activeQuestion;
+  const effectiveSelectedOption = isOnlineMatch ? onlineRoom!.selectedOption : selectedOption;
+  const effectiveSpecialModal = isOnlineMatch ? onlineRoom!.specialModal : specialModal;
+  const effectiveStatusMessage = isOnlineMatch ? onlineRoom!.statusMessage : statusMessage;
+  const effectiveWinner: Player | null = isOnlineMatch
+    ? onlineRoom!.players.find((p) => p.id === onlineRoom!.winnerId) ?? null
+    : winner;
+
+  const effectiveCurrentPlayer = effectivePlayers[effectiveActiveIndex];
+
+  const isMyTurn = Boolean(
+    effectiveCurrentPlayer &&
+      !effectiveCurrentPlayer.isBot &&
+      (!isOnlineMatch ||
+        ('clientId' in effectiveCurrentPlayer &&
+          (effectiveCurrentPlayer as OnlineRoomPlayer).clientId === online.clientId))
+  );
+
+  const isRemoteTurn = Boolean(
+    isOnlineMatch &&
+      effectiveCurrentPlayer &&
+      !effectiveCurrentPlayer.isBot &&
+      'clientId' in effectiveCurrentPlayer &&
+      (effectiveCurrentPlayer as OnlineRoomPlayer).clientId !== online.clientId
+  );
+
+  const isActiveOnlineDisconnected = Boolean(
+    isOnlineMatch &&
+      effectiveCurrentPlayer &&
+      !effectiveCurrentPlayer.isBot &&
+      'connected' in effectiveCurrentPlayer &&
+      !(effectiveCurrentPlayer as OnlineRoomPlayer).connected
+  );
+
+  const dispatchRoll = useCallback(() => {
+    if (effectiveTurnPhase !== 'READY_TO_ROLL' || !isMyTurn) return;
+    if (isOnlineMatch) {
+      online.rollDice();
+    } else {
+      handleRollDice();
+    }
+  }, [effectiveTurnPhase, handleRollDice, isMyTurn, isOnlineMatch, online]);
+
+  const dispatchSelectOption = useCallback(
+    (idx: number) => {
+      if (!isMyTurn) return;
+      if (isOnlineMatch) {
+        online.selectOption(idx);
+      } else {
+        handleSelectOption(idx);
+      }
+    },
+    [handleSelectOption, isMyTurn, isOnlineMatch, online]
+  );
+
+  const dispatchContinue = useCallback(() => {
+    if (!isMyTurn) return;
+    if (isOnlineMatch) {
+      online.continueAfterAnswer();
+    } else {
+      handleContinueAfterAnswer();
+    }
+  }, [handleContinueAfterAnswer, isMyTurn, isOnlineMatch, online]);
+
+  const dispatchConfirmSpecial = useCallback(() => {
+    if (!isMyTurn) return;
+    if (isOnlineMatch) {
+      online.confirmSpecial();
+    } else {
+      handleConfirmSpecialSpace();
+    }
+  }, [handleConfirmSpecialSpace, isMyTurn, isOnlineMatch, online]);
+
   const showingQuestionPanel =
-    gameState === 'PLAYING' &&
-    Boolean(activeQuestion) &&
-    Boolean(currentPlayer) &&
-    (turnPhase === 'ANSWERING' || turnPhase === 'FEEDBACK');
+    effectiveGameState === 'PLAYING' &&
+    Boolean(effectiveActiveQuestion) &&
+    Boolean(effectiveCurrentPlayer) &&
+    (effectiveTurnPhase === 'ANSWERING' || effectiveTurnPhase === 'FEEDBACK');
+
   const showingSpecialPanel =
-    gameState === 'PLAYING' &&
-    Boolean(specialModal) &&
-    Boolean(currentPlayer) &&
-    turnPhase === 'SPECIAL_EVENT';
+    effectiveGameState === 'PLAYING' &&
+    Boolean(effectiveSpecialModal) &&
+    Boolean(effectiveCurrentPlayer) &&
+    effectiveTurnPhase === 'SPECIAL_EVENT';
+
+  const boardOverlayNode =
+    showingQuestionPanel && effectiveActiveQuestion && effectiveCurrentPlayer ? (
+      <AnimatePresence mode="wait">
+        <QuestionModal
+          key={effectiveActiveQuestion.id}
+          question={effectiveActiveQuestion}
+          player={effectiveCurrentPlayer}
+          targetSpace={effectiveTargetPosition}
+          isFinalQuestion={effectiveTargetPosition === FINISH_INDEX}
+          selectedIndex={effectiveSelectedOption}
+          canInteract={isMyTurn}
+          onSelectOption={dispatchSelectOption}
+          onContinue={dispatchContinue}
+        />
+      </AnimatePresence>
+    ) : showingSpecialPanel && effectiveSpecialModal && effectiveCurrentPlayer ? (
+      <AnimatePresence mode="wait">
+        <SpecialSpaceModal
+          key={`${effectiveSpecialModal.kind}-${effectiveSpecialModal.spaceIndex}`}
+          kind={effectiveSpecialModal.kind}
+          player={effectiveCurrentPlayer}
+          spaceIndex={effectiveSpecialModal.spaceIndex}
+          surpriseCard={effectiveSpecialModal.card}
+          canInteract={isMyTurn}
+          onConfirm={dispatchConfirmSpecial}
+        />
+      </AnimatePresence>
+    ) : undefined;
 
   return (
     <div
@@ -709,7 +938,17 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
           <button
             type="button"
-            onClick={returnToMenu}
+            onClick={() => {
+              if (isOnlineMatch) {
+                if (isOnlineHost && effectiveGameState !== 'TITLE_MENU') {
+                  online.backToLobby();
+                } else {
+                  online.leaveRoom();
+                }
+              } else {
+                returnToMenu();
+              }
+            }}
             className="text-xl font-display font-bold tracking-tight text-[#1E293B] whitespace-nowrap shrink-0 hover:opacity-80 transition-opacity"
           >
             Jornada Bíblica
@@ -739,13 +978,57 @@ export default function App() {
           </nav>
 
           <div className="shrink-0">
-            {gameState === 'TITLE_MENU' ? (
+            {effectiveGameState === 'TITLE_MENU' ? (
+              mode === 'online' ? (
+                onlineRoom ? (
+                  isOnlineHost ? (
+                    <button
+                      type="button"
+                      onClick={online.startMatch}
+                      disabled={onlineRoom.players.length < 2}
+                      className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-45 transition-colors shadow-xs whitespace-nowrap shrink-0"
+                    >
+                      Iniciar Corrida
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={online.leaveRoom}
+                      className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-[#1E293B] bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap shrink-0"
+                    >
+                      Sair da Sala
+                    </button>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      joinCode.trim().length >= 4
+                        ? online.joinRoom(joinCode, onlineName)
+                        : online.createRoom(onlineName, globalDifficulty)
+                    }
+                    className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors shadow-xs whitespace-nowrap shrink-0"
+                  >
+                    {joinCode.trim().length >= 4 ? 'Entrar na Sala' : 'Criar Sala'}
+                  </button>
+                )
+              ) : (
+                <button
+                  type="button"
+                  onClick={startNewGame}
+                  className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors shadow-xs whitespace-nowrap shrink-0"
+                >
+                  Iniciar Corrida
+                </button>
+              )
+            ) : isOnlineMatch ? (
               <button
                 type="button"
-                onClick={startNewGame}
-                className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors shadow-xs whitespace-nowrap shrink-0"
+                onClick={isOnlineHost ? online.backToLobby : online.leaveRoom}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-[#1E293B] bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap shrink-0"
               >
-                Iniciar Corrida
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{isOnlineHost ? 'Voltar à Sala' : 'Sair da Sala'}</span>
               </button>
             ) : (
               <button
@@ -762,18 +1045,18 @@ export default function App() {
       </header>
 
       <main className="flex-1">
-        {(gameState === 'TITLE_MENU' || gameState === 'PLAYING') && (
+        {(effectiveGameState === 'TITLE_MENU' || effectiveGameState === 'PLAYING') && (
           <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-5">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left/Center Dominant Anchor: Fixed Symmetric Illustrated Board + Legend */}
+              {/* Left/Center Dominant Anchor: Fixed Symmetric Illustrated Board + Legend + Board Question Overlay */}
               <div className="lg:col-span-8 space-y-4">
-                {gameState === 'TITLE_MENU' && (
+                {effectiveGameState === 'TITLE_MENU' && (
                   <div className="space-y-1 pb-1">
                     <h1 className="text-2xl sm:text-3xl font-bold text-[#1E293B] tracking-tight">
                       Do Início ao Céu pelas Escrituras
                     </h1>
                     <p className="text-sm text-[#475569]">
-                      Tabuleiro ilustrado com {TOTAL_BEADS} bolinhas coloridas ao longo do caminho. Escolha sua turma ao lado e role o dado!
+                      Tabuleiro ilustrado com {TOTAL_BEADS} casinhas coloridas ao longo do caminho. Jogue sozinho, no aparelho ou em rede!
                     </p>
                   </div>
                 )}
@@ -781,24 +1064,30 @@ export default function App() {
                 <RaceBoard
                   spaces={boardSpaces}
                   players={displayedPlayers}
-                  activePlayerIndex={gameState === 'PLAYING' ? activePlayerIndex : 0}
+                  activePlayerIndex={effectiveGameState === 'PLAYING' ? effectiveActiveIndex : 0}
                   highlightedSpace={
-                    gameState === 'PLAYING' &&
-                    (turnPhase === 'ANSWERING' ||
-                      turnPhase === 'FEEDBACK' ||
-                      turnPhase === 'SPECIAL_EVENT')
-                      ? targetPosition
+                    effectiveGameState === 'PLAYING' &&
+                    (effectiveTurnPhase === 'ANSWERING' ||
+                      effectiveTurnPhase === 'FEEDBACK' ||
+                      effectiveTurnPhase === 'SPECIAL_EVENT')
+                      ? effectiveTargetPosition
                       : null
                   }
-                  pathTrail={gameState === 'PLAYING' ? pathTrail : []}
-                  trailDirection={trailDirection}
-                  canRoll={gameState === 'PLAYING' && turnPhase === 'READY_TO_ROLL'}
-                  isPlaying={gameState === 'PLAYING'}
-                  diceValue={diceValue}
-                  diceRolling={gameState === 'PLAYING' && turnPhase === 'ROLLING'}
-                  diceLanded={gameState === 'PLAYING' && diceLanded}
-                  rollId={rollId}
-                  onRollFromBoard={handleRollDice}
+                  pathTrail={effectiveGameState === 'PLAYING' ? effectivePathTrail : []}
+                  trailDirection={effectiveTrailDirection}
+                  canRoll={
+                    effectiveGameState === 'PLAYING' &&
+                    effectiveTurnPhase === 'READY_TO_ROLL' &&
+                    isMyTurn
+                  }
+                  isPlaying={effectiveGameState === 'PLAYING'}
+                  isRemoteTurn={isRemoteTurn}
+                  diceValue={effectiveDiceValue}
+                  diceRolling={effectiveGameState === 'PLAYING' && effectiveTurnPhase === 'ROLLING'}
+                  diceLanded={effectiveGameState === 'PLAYING' && effectiveDiceLanded}
+                  rollId={effectiveRollId}
+                  boardOverlay={boardOverlayNode}
+                  onRollFromBoard={dispatchRoll}
                 />
 
                 {/* Compact Legend Bar (7 Categories + Black & White Spaces) */}
@@ -840,12 +1129,12 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Right Column: Setup Panel (Initial) or Live Controls / Docked Question Card (Playing) */}
+              {/* Right Column: Setup Panel (Initial) or Live Dice, Status & Player Standings */}
               <div className="lg:col-span-4 space-y-4">
-                {gameState === 'TITLE_MENU' && (
+                {effectiveGameState === 'TITLE_MENU' && (
                   <SetupPanel
                     mode={mode}
-                    onModeChange={setMode}
+                    onModeChange={handleModeChange}
                     playerCount={playerCount}
                     onPlayerCountChange={setPlayerCount}
                     globalDifficulty={globalDifficulty}
@@ -856,45 +1145,61 @@ export default function App() {
                     onUpdatePlayerDraft={handleUpdateDraft}
                     history={history}
                     onStartGame={startNewGame}
+                    onlineName={onlineName}
+                    onOnlineNameChange={setOnlineName}
+                    joinCode={joinCode}
+                    onJoinCodeChange={(code) => {
+                      setJoinCode(code);
+                      online.clearError();
+                    }}
+                    onlineRoom={onlineRoom}
+                    onlineClientId={online.clientId}
+                    onlineStatus={online.status}
+                    onlineError={online.error}
+                    onCreateOnlineRoom={() => online.createRoom(onlineName, globalDifficulty)}
+                    onJoinOnlineRoom={() => online.joinRoom(joinCode, onlineName)}
+                    onLeaveOnlineRoom={online.leaveRoom}
+                    onOnlineSetDifficulty={online.setDifficulty}
+                    onOnlineAddBot={online.addBot}
+                    onOnlineRemovePlayer={online.removePlayer}
+                    onOnlineStartMatch={online.startMatch}
                   />
                 )}
 
-                {gameState === 'PLAYING' && currentPlayer && (
+                {effectiveGameState === 'PLAYING' && effectiveCurrentPlayer && (
                   <>
-                    {showingQuestionPanel && activeQuestion ? (
-                      <QuestionModal
-                        question={activeQuestion}
-                        player={currentPlayer}
-                        targetSpace={targetPosition}
-                        isFinalQuestion={targetPosition === FINISH_INDEX}
-                        selectedIndex={selectedOption}
-                        onSelectOption={handleSelectOption}
-                        onContinue={handleContinueAfterAnswer}
-                      />
-                    ) : showingSpecialPanel && specialModal ? (
-                      <SpecialSpaceModal
-                        kind={specialModal.kind}
-                        player={currentPlayer}
-                        spaceIndex={specialModal.spaceIndex}
-                        surpriseCard={specialModal.card}
-                        onConfirm={handleConfirmSpecialSpace}
-                      />
-                    ) : (
-                      <DiceControl
-                        value={diceValue}
-                        rolling={turnPhase === 'ROLLING'}
-                        canRoll={turnPhase === 'READY_TO_ROLL'}
-                        playerName={currentPlayer.name}
-                        isBotTurn={currentPlayer.isBot}
-                        onRoll={handleRollDice}
-                      />
-                    )}
+                    <DiceControl
+                      value={effectiveDiceValue}
+                      rolling={effectiveTurnPhase === 'ROLLING'}
+                      canRoll={effectiveTurnPhase === 'READY_TO_ROLL' && isMyTurn}
+                      playerName={effectiveCurrentPlayer.name}
+                      isBotTurn={effectiveCurrentPlayer.isBot}
+                      isRemoteTurn={isRemoteTurn}
+                      onRoll={dispatchRoll}
+                    />
 
-                    <div className="bg-white border-2 border-[#D9E2EC] rounded-2xl px-4 py-3.5">
-                      <p className="text-xs font-medium text-[#64748B]">Andamento da jogada</p>
-                      <p className="text-sm text-[#1E293B] mt-1 leading-relaxed">
-                        {statusMessage}
+                    <div className="bg-white border-2 border-[#D9E2EC] rounded-2xl px-4 py-3.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-medium text-[#64748B]">Andamento da jogada</p>
+                        {isOnlineMatch && onlineRoom && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-[#1D4ED8]">
+                            <Wifi className="w-3 h-3" aria-hidden="true" />
+                            Sala {onlineRoom.code}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-[#1E293B] leading-relaxed">
+                        {effectiveStatusMessage}
                       </p>
+                      {isOnlineHost && isActiveOnlineDisconnected && (
+                        <button
+                          type="button"
+                          onClick={online.skipDisconnectedTurn}
+                          className="text-xs font-semibold text-[#DC2626] hover:underline"
+                        >
+                          Pular vez de {effectiveCurrentPlayer.name} (desconectado)
+                        </button>
+                      )}
                     </div>
 
                     {/* Player Standings */}
@@ -909,8 +1214,10 @@ export default function App() {
                       </div>
 
                       <div className="mt-3 space-y-2.5">
-                        {players.map((p, idx) => {
-                          const isTurn = idx === activePlayerIndex;
+                        {effectivePlayers.map((p, idx) => {
+                          const isTurn = idx === effectiveActiveIndex;
+                          const netPlayer = isOnlineMatch ? (p as OnlineRoomPlayer) : null;
+                          const isSelf = Boolean(netPlayer && netPlayer.clientId === online.clientId);
                           const progressPct = Math.min(
                             100,
                             Math.round((p.position / TOTAL_BEADS) * 100)
@@ -939,10 +1246,14 @@ export default function App() {
                                   <div className="min-w-0">
                                     <p className="text-sm font-semibold text-[#1E293B] truncate">
                                       {p.name}
+                                      {isSelf ? ' (Você)' : ''}
                                     </p>
                                     <p className="text-[11px] text-[#64748B]">
                                       {p.isBot ? 'IA · ' : ''}
                                       {DIFFICULTIES[p.difficulty].name}
+                                      {netPlayer && !p.isBot && !netPlayer.connected
+                                        ? ' · Desconectado'
+                                        : ''}
                                       {p.skipNextTurn ? ' · Perde próxima rodada' : ''}
                                       {isTurn && !p.skipNextTurn ? ' · Jogando agora' : ''}
                                     </p>
@@ -985,12 +1296,31 @@ export default function App() {
           </div>
         )}
 
-        {gameState === 'GAME_OVER' && winner && (
+        {effectiveGameState === 'GAME_OVER' && effectiveWinner && (
           <VictoryScreen
-            winner={winner}
-            players={players}
-            onPlayAgainSameSetup={startNewGame}
-            onBackToSetup={returnToMenu}
+            winner={effectiveWinner}
+            players={effectivePlayers}
+            onPlayAgainSameSetup={isOnlineMatch ? online.rematch : startNewGame}
+            onBackToSetup={
+              isOnlineMatch
+                ? isOnlineHost
+                  ? online.backToLobby
+                  : online.leaveRoom
+                : returnToMenu
+            }
+            canManageRematch={!isOnlineMatch || isOnlineHost}
+            secondaryLabel={
+              isOnlineMatch
+                ? isOnlineHost
+                  ? 'Voltar à Sala em Rede'
+                  : 'Sair da Sala'
+                : 'Alterar Jogadores ou Nível'
+            }
+            waitingNote={
+              isOnlineMatch && !isOnlineHost
+                ? 'Aguardando o anfitrião iniciar uma nova corrida...'
+                : undefined
+            }
           />
         )}
       </main>

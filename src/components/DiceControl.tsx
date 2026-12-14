@@ -7,6 +7,7 @@ interface DiceControlProps {
   canRoll: boolean;
   playerName: string;
   isBotTurn: boolean;
+  isRemoteTurn?: boolean;
   onRoll: () => void;
 }
 
@@ -16,6 +17,7 @@ export function DiceControl({
   canRoll,
   playerName,
   isBotTurn,
+  isRemoteTurn = false,
   onRoll,
 }: DiceControlProps) {
   return (
@@ -38,6 +40,8 @@ export function DiceControl({
               ? 'Dado lançado no tabuleiro...'
               : isBotTurn
               ? 'Computador preparando jogada'
+              : isRemoteTurn
+              ? 'Aguardando jogada na rede'
               : `Último resultado: ${value}`}
           </p>
         </div>
@@ -46,7 +50,7 @@ export function DiceControl({
       <button
         type="button"
         onClick={onRoll}
-        disabled={!canRoll || isBotTurn}
+        disabled={!canRoll || isBotTurn || isRemoteTurn}
         className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-45 disabled:cursor-not-allowed transition-colors shadow-sm whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]"
       >
         <Dices className="w-4 h-4" aria-hidden="true" />

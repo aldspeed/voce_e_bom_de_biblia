@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { motion } from 'motion/react';
 import { ArrowRight, CheckCircle2, XCircle } from 'lucide-react';
 import { CATEGORIES, DIFFICULTIES } from '../data/categories';
 import { Player, Question } from '../types/game';
@@ -10,6 +11,7 @@ interface QuestionPanelProps {
   targetSpace: number;
   isFinalQuestion: boolean;
   selectedIndex: number | null;
+  canInteract?: boolean;
   onSelectOption: (index: number) => void;
   onContinue: () => void;
 }
@@ -22,6 +24,7 @@ export function QuestionModal({
   targetSpace,
   isFinalQuestion,
   selectedIndex,
+  canInteract = true,
   onSelectOption,
   onContinue,
 }: QuestionPanelProps) {
@@ -29,10 +32,11 @@ export function QuestionModal({
   const difficulty = DIFFICULTIES[question.difficulty];
   const answered = selectedIndex !== null;
   const isCorrect = selectedIndex === question.correctIndex;
+  const interactive = canInteract && !player.isBot;
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (player.isBot) return;
+      if (!interactive) return;
       if (!answered) {
         if (e.key >= '1' && e.key <= '4') {
           onSelectOption(Number(e.key) - 1);
@@ -44,16 +48,22 @@ export function QuestionModal({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [answered, onContinue, onSelectOption, player.isBot]);
+  }, [answered, interactive, onContinue, onSelectOption]);
 
   return (
-    <div
-      className="bg-white border-2 border-[#D9E2EC] rounded-2xl shadow-sm overflow-hidden"
+    <motion.div
+      initial={{ opacity: 0, scale: 0.94, y: 12 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.94, y: 8 }}
+      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+      className="w-full max-w-lg max-h-[92vh] sm:max-h-[94%] overflow-y-auto bg-white border-2 border-[#1E293B] rounded-2xl shadow-2xl"
+      role="dialog"
+      aria-modal="true"
       aria-labelledby="question-prompt-title"
     >
       <div className="h-2.5 w-full" style={{ backgroundColor: category.colorHex }} />
 
-      <div className="p-5">
+      <div className="p-4 sm:p-5">
         {/* Unboxed Metadata Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569] pb-3 border-b border-[#E2E8F0]">
           <div className="flex items-center gap-2 min-w-0">
@@ -82,6 +92,8 @@ export function QuestionModal({
             >
               <TokenIcon shape={player.tokenShape} isBot={player.isBot} className="w-3.5 h-3.5" />
             </span>
+            <span className="truncate max-w-[110px]">{player.name}</span>
+            <span aria-hidden="true">·</span>
             <span>{isFinalQuestion ? 'Céu (Final)' : `Casa ${targetSpace}`}</span>
           </div>
         </div>
@@ -89,13 +101,13 @@ export function QuestionModal({
         {/* Prompt */}
         <h2
           id="question-prompt-title"
-          className="mt-4 text-base sm:text-lg font-semibold text-[#1E293B] leading-snug"
+          className="mt-3.5 text-base sm:text-lg font-semibold text-[#1E293B] leading-snug"
         >
           {question.prompt}
         </h2>
 
         {/* Answer Options */}
-        <div className="mt-4 grid grid-cols-1 gap-2.5">
+        <div className="mt-3.5 grid grid-cols-1 gap-2">
           {question.options.map((option, idx) => {
             const isSelected = selectedIndex === idx;
             const isAnswer = question.correctIndex === idx;
@@ -113,15 +125,17 @@ export function QuestionModal({
                 buttonClasses =
                   'bg-[#F8FAFC] border-[#E2E8F0] text-[#64748B] opacity-70';
               }
+            } else if (!interactive) {
+              buttonClasses = 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155] cursor-default';
             }
 
             return (
               <button
                 key={idx}
                 type="button"
-                disabled={answered || player.isBot}
+                disabled={answered || !interactive}
                 onClick={() => onSelectOption(idx)}
-                className={`w-full min-h-[44px] text-left px-3.5 py-2.5 rounded-xl border-2 transition-colors flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${buttonClasses}`}
+                className={`w-full min-h-[44px] text-left px-3.5 py-2 rounded-xl border-2 transition-colors flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${buttonClasses}`}
               >
                 <span className="w-6 h-6 rounded-lg bg-white border border-[#CBD5E1] text-xs font-mono font-semibold flex items-center justify-center shrink-0 text-[#1E293B]">
                   {LETTERS[idx]}
@@ -138,9 +152,15 @@ export function QuestionModal({
           })}
         </div>
 
+        {!answered && !interactive && (
+          <p className="mt-3 text-xs font-medium text-[#64748B] text-center">
+            Aguardando {player.name} responder...
+          </p>
+        )}
+
         {/* Feedback */}
         {answered && (
-          <div className="mt-4 pt-4 border-t border-[#E2E8F0] space-y-3">
+          <div className="mt-4 pt-3.5 border-t border-[#E2E8F0] space-y-3">
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold">
                 {isCorrect ? (
@@ -148,15 +168,15 @@ export function QuestionModal({
                     <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" aria-hidden="true" />
                     <span className="text-[#065F46]">
                       {isFinalQuestion
-                        ? 'Mandou bem! Você chegou ao Céu!'
-                        : `Acertou! Seu personagem fica na casa ${targetSpace}.`}
+                        ? 'Mandou bem! Chegou ao Céu!'
+                        : `Acertou! Permanece na casa ${targetSpace}.`}
                     </span>
                   </>
                 ) : (
                   <>
                     <XCircle className="w-4 h-4 text-[#EF4444] shrink-0" aria-hidden="true" />
                     <span className="text-[#991B1B]">
-                      Quase lá! Seu personagem voltará pelo caminho.
+                      Quase lá! O pino voltará pelo caminho.
                     </span>
                   </>
                 )}
@@ -166,19 +186,23 @@ export function QuestionModal({
               </p>
             </div>
 
-            {!player.isBot && (
+            {interactive ? (
               <button
                 type="button"
                 onClick={onContinue}
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors whitespace-nowrap shrink-0"
               >
-                <span>{isCorrect ? 'Confirmar Avanço' : 'Voltar Pino'}</span>
+                <span>{isCorrect ? 'Confirmar e Fechar' : 'Voltar Pino'}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
+            ) : (
+              <p className="text-xs font-medium text-[#64748B] text-center">
+                Aguardando {player.name} confirmar...
+              </p>
             )}
           </div>
         )}
       </div>
-    </div>
+    </motion.div>
   );
 }

@@ -11,6 +11,9 @@ interface VictoryScreenProps {
   players: Player[];
   onPlayAgainSameSetup: () => void;
   onBackToSetup: () => void;
+  canManageRematch?: boolean;
+  secondaryLabel?: string;
+  waitingNote?: string;
 }
 
 export function VictoryScreen({
@@ -18,6 +21,9 @@ export function VictoryScreen({
   players,
   onPlayAgainSameSetup,
   onBackToSetup,
+  canManageRematch = true,
+  secondaryLabel = 'Alterar Jogadores ou Nível',
+  waitingNote,
 }: VictoryScreenProps) {
   const [emblemLoaded, setEmblemLoaded] = useState(true);
 
@@ -107,22 +113,27 @@ export function VictoryScreen({
         </div>
 
         {/* Actions */}
-        <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={onPlayAgainSameSetup}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors whitespace-nowrap shrink-0"
-          >
-            <RotateCcw className="w-4 h-4" aria-hidden="true" />
-            <span>Jogar Novamente</span>
-          </button>
+        {waitingNote && !canManageRematch && (
+          <p className="mt-6 text-xs font-medium text-[#64748B]">{waitingNote}</p>
+        )}
+        <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+          {canManageRematch && (
+            <button
+              type="button"
+              onClick={onPlayAgainSameSetup}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors whitespace-nowrap shrink-0"
+            >
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+              <span>Jogar Novamente</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onBackToSetup}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-[#1E293B] bg-[#F8FAFC] border border-[#CBD5E1] hover:bg-[#EFF6FF] transition-colors whitespace-nowrap shrink-0"
           >
             <Settings2 className="w-4 h-4" aria-hidden="true" />
-            <span>Alterar Jogadores ou Nível</span>
+            <span>{secondaryLabel}</span>
           </button>
         </div>
       </div>

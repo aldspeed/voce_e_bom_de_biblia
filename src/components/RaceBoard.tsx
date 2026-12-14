@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { Flag, Pause, Play, Sparkles } from 'lucide-react';
 import { CATEGORIES, FINISH_INDEX, TOTAL_BEADS } from '../data/categories';
 import { BoardSpace, Player } from '../types/game';
@@ -19,10 +19,12 @@ interface RaceBoardProps {
   trailDirection: 'forward' | 'backward';
   canRoll: boolean;
   isPlaying: boolean;
+  isRemoteTurn?: boolean;
   diceValue: number;
   diceRolling: boolean;
   diceLanded: boolean;
   rollId: number;
+  boardOverlay?: ReactNode;
   onRollFromBoard: () => void;
 }
 
@@ -366,10 +368,12 @@ export function RaceBoard({
   trailDirection,
   canRoll,
   isPlaying,
+  isRemoteTurn = false,
   diceValue,
   diceRolling,
   diceLanded,
   rollId,
+  boardOverlay,
   onRollFromBoard,
 }: RaceBoardProps) {
   const [inspectedIndex, setInspectedIndex] = useState<number | null>(null);
@@ -447,9 +451,16 @@ export function RaceBoard({
               rollId={rollId}
               canRoll={canRoll}
               isBotTurn={activePlayer.isBot}
+              isRemoteTurn={isRemoteTurn}
               playerName={activePlayer.name}
               onRoll={onRollFromBoard}
             />
+          )}
+
+          {boardOverlay && (
+            <div className="fixed inset-0 sm:absolute sm:inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-[#0F172A]/45 sm:rounded-xl">
+              {boardOverlay}
+            </div>
           )}
 
           <div className="w-full overflow-x-auto">

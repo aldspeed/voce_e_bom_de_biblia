@@ -1,4 +1,4 @@
-import { SurpriseCard } from '../types/game';
+import type { SurpriseCard } from '../types/game.ts';
 
 export const SURPRISE_CARDS: SurpriseCard[] = [
   // 8 Cartas de Incentivo (avançam casas)

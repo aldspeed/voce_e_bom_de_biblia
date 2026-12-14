@@ -9,7 +9,7 @@ export type CategoryId =
 
 export type DifficultyId = 'criancas' | 'discipulos' | 'mestres';
 
-export type GameMode = 'solo' | 'multi';
+export type GameMode = 'solo' | 'multi' | 'online';
 
 export type GameState = 'TITLE_MENU' | 'PLAYING' | 'GAME_OVER';
 
@@ -70,7 +70,7 @@ export interface Player {
   difficulty: DifficultyId;
   colorHex: string;
   tokenShape: TokenShape;
-  position: number; // 0 = Início, 1..52 = Bolinhas, 53 = Chegada
+  position: number;
   correctAnswers: number;
   totalAnswers: number;
   streak: number;
@@ -80,7 +80,7 @@ export interface Player {
 }
 
 export interface BoardSpace {
-  index: number; // 0 = start, 1..52 = beads/specials, 53 = finish
+  index: number;
   kind: 'start' | 'bead' | 'black' | 'white' | 'finish';
   category?: CategoryId;
 }
@@ -94,4 +94,44 @@ export interface MatchRecord {
   turns: number;
   accuracyPercent: number;
   playerCount: number;
+}
+
+export interface OnlineRoomPlayer extends Player {
+  clientId: string;
+  connected: boolean;
+}
+
+export interface OnlineReactionEvent {
+  key: number;
+  type: 'correct' | 'wrong';
+  label: string;
+}
+
+export interface OnlineSpecialModalState {
+  kind: 'black' | 'white';
+  spaceIndex: number;
+  card: SurpriseCard | null;
+}
+
+export interface OnlineRoomState {
+  code: string;
+  hostClientId: string;
+  difficulty: DifficultyId;
+  gameState: 'LOBBY' | 'PLAYING' | 'GAME_OVER';
+  players: OnlineRoomPlayer[];
+  activePlayerIndex: number;
+  turnPhase: TurnPhase;
+  diceValue: number;
+  diceLanded: boolean;
+  rollId: number;
+  previousPosition: number;
+  targetPosition: number;
+  pathTrail: number[];
+  trailDirection: 'forward' | 'backward';
+  activeQuestion: Question | null;
+  selectedOption: number | null;
+  specialModal: OnlineSpecialModalState | null;
+  statusMessage: string;
+  winnerId: string | null;
+  reaction: OnlineReactionEvent | null;
 }

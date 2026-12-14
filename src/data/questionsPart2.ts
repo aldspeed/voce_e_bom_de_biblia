@@ -1,4 +1,4 @@
-import { Question } from '../types/game';
+import type { Question } from '../types/game.ts';
 
 export const QUESTIONS_PART_2: Question[] = [
   // =========================================================

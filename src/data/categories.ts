@@ -1,4 +1,4 @@
-import { BoardSpace, CategoryId, CategoryMeta, DifficultyId, DifficultyMeta, TokenShape } from '../types/game';
+import type { BoardSpace, CategoryId, CategoryMeta, DifficultyId, DifficultyMeta, TokenShape } from '../types/game.ts';
 
 export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
   antigo: {
