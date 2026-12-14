@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { BookOpen, Pause, RotateCcw, Sparkles, Volume2, VolumeX, Wifi } from 'lucide-react';
+import {
+  BookOpen,
+  Maximize2,
+  Minimize2,
+  Pause,
+  RotateCcw,
+  RotateCw,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  Wifi,
+} from 'lucide-react';
 import {
   CATEGORIES,
   CATEGORY_LIST,
@@ -34,6 +45,12 @@ import {
   SurpriseCard,
   TurnPhase,
 } from './types/game';
+import {
+  enterLandscapeFullscreen,
+  exitLandscapeFullscreen,
+  isNativeFullscreen,
+  tryLockLandscapeOrientation,
+} from './utils/fullscreen';
 import { soundFX } from './utils/sound';
 import { loadMatchHistory, saveMatchRecord } from './utils/storage';
 
@@ -83,6 +100,9 @@ export default function App() {
   // UI controls & visual feedback
   const [showRules, setShowRules] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [isFullscreenActive, setIsFullscreenActive] = useState<boolean>(() => isNativeFullscreen());
+  const [isMobilePortrait, setIsMobilePortrait] = useState<boolean>(false);
+  const [dismissedPortraitNotice, setDismissedPortraitNotice] = useState<boolean>(false);
   const [history, setHistory] = useState<MatchRecord[]>(() => loadMatchHistory());
   const [reaction, setReaction] = useState<ReactionState | null>(null);
   const [isShaking, setIsShaking] = useState<boolean>(false);
@@ -129,11 +149,51 @@ export default function App() {
     return () => clearScheduledTimers();
   }, [clearScheduledTimers]);
 
+  useEffect(() => {
+    void tryLockLandscapeOrientation();
+
+    const syncFullscreen = () => {
+      setIsFullscreenActive(isNativeFullscreen());
+    };
+
+    const syncOrientation = () => {
+      const portrait = window.innerHeight > window.innerWidth && window.innerWidth <= 900;
+      setIsMobilePortrait(portrait);
+      if (!portrait) {
+        setDismissedPortraitNotice(false);
+      }
+    };
+
+    syncFullscreen();
+    syncOrientation();
+
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    window.addEventListener('resize', syncOrientation);
+    window.addEventListener('orientationchange', syncOrientation);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen);
+      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
+      window.removeEventListener('resize', syncOrientation);
+      window.removeEventListener('orientationchange', syncOrientation);
+    };
+  }, []);
+
   const toggleSound = () => {
     const next = !soundEnabled;
     soundFX.enabled = next;
     setSoundEnabled(next);
   };
+
+  const handleToggleFullscreen = useCallback(async () => {
+    if (isNativeFullscreen()) {
+      await exitLandscapeFullscreen();
+      setIsFullscreenActive(false);
+    } else {
+      await enterLandscapeFullscreen();
+      setIsFullscreenActive(isNativeFullscreen());
+    }
+  }, []);
 
   const triggerReaction = useCallback(
     (type: 'correct' | 'wrong', label: string) => {
@@ -212,6 +272,7 @@ export default function App() {
   }, [globalDifficulty, individualDifficulty, mode, playerCount, playerDrafts]);
 
   const startNewGame = useCallback(() => {
+    void enterLandscapeFullscreen();
     clearScheduledTimers();
     usedQuestionIdsRef.current.clear();
     usedSurpriseIdsRef.current.clear();
@@ -235,6 +296,11 @@ export default function App() {
     setStatusMessage(`Vez de ${initialPlayers[0].name}. Clique no dado 3D ou no pino para jogar.`);
     setGameState('PLAYING');
   }, [clearScheduledTimers, createPlayersFromConfig]);
+
+  const handleStartOnlineMatch = useCallback(() => {
+    void enterLandscapeFullscreen();
+    online.startMatch();
+  }, [online]);
 
   const returnToMenu = useCallback(() => {
     clearScheduledTimers();
@@ -929,13 +995,13 @@ export default function App() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col bg-[#F3F0E4] text-[#1E293B] ${
+      className={`min-h-dvh w-full flex flex-col bg-[#F3F0E4] text-[#1E293B] ${
         isShaking ? 'animate-screen-shake' : ''
       }`}
     >
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
       <header className="sticky top-0 z-30 bg-[#FFFDF8]/95 backdrop-blur-sm border-b border-[#E2DAC8]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+        <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 h-12 sm:h-14 flex items-center justify-between gap-4 sm:gap-8">
           <button
             type="button"
             onClick={() => {
@@ -949,12 +1015,12 @@ export default function App() {
                 returnToMenu();
               }
             }}
-            className="text-xl font-display font-bold tracking-tight text-[#1E293B] whitespace-nowrap shrink-0 hover:opacity-80 transition-opacity"
+            className="text-lg sm:text-xl font-display font-bold tracking-tight text-[#1E293B] whitespace-nowrap shrink-0 hover:opacity-80 transition-opacity"
           >
             Jornada Bíblica
           </button>
 
-          <nav className="flex items-center gap-5 sm:gap-7 text-sm font-medium text-[#475569]">
+          <nav className="flex items-center gap-4 sm:gap-7 text-xs sm:text-sm font-medium text-[#475569]">
             <button
               type="button"
               onClick={() => setShowRules(true)}
@@ -975,6 +1041,20 @@ export default function App() {
               )}
               <span className="hidden sm:inline">{soundEnabled ? 'Som ativo' : 'Sem som'}</span>
             </button>
+            <button
+              type="button"
+              onClick={() => void handleToggleFullscreen()}
+              className="inline-flex items-center gap-1.5 hover:text-[#2563EB] transition-colors whitespace-nowrap shrink-0"
+            >
+              {isFullscreenActive ? (
+                <Minimize2 className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="w-4 h-4" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">
+                {isFullscreenActive ? 'Sair tela cheia' : 'Tela cheia'}
+              </span>
+            </button>
           </nav>
 
           <div className="shrink-0">
@@ -984,9 +1064,9 @@ export default function App() {
                   isOnlineHost ? (
                     <button
                       type="button"
-                      onClick={online.startMatch}
+                      onClick={handleStartOnlineMatch}
                       disabled={onlineRoom.players.length < 2}
-                      className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-45 transition-colors shadow-xs whitespace-nowrap shrink-0"
+                      className="px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-45 transition-colors shadow-xs whitespace-nowrap shrink-0"
                     >
                       Iniciar Corrida
                     </button>
@@ -994,7 +1074,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={online.leaveRoom}
-                      className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-[#1E293B] bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap shrink-0"
+                      className="px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold text-[#1E293B] bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap shrink-0"
                     >
                       Sair da Sala
                     </button>
@@ -1007,7 +1087,7 @@ export default function App() {
                         ? online.joinRoom(joinCode, onlineName)
                         : online.createRoom(onlineName, globalDifficulty)
                     }
-                    className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors shadow-xs whitespace-nowrap shrink-0"
+                    className="px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors shadow-xs whitespace-nowrap shrink-0"
                   >
                     {joinCode.trim().length >= 4 ? 'Entrar na Sala' : 'Criar Sala'}
                   </button>
@@ -1016,7 +1096,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={startNewGame}
-                  className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors shadow-xs whitespace-nowrap shrink-0"
+                  className="px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors shadow-xs whitespace-nowrap shrink-0"
                 >
                   Iniciar Corrida
                 </button>
@@ -1025,7 +1105,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={isOnlineHost ? online.backToLobby : online.leaveRoom}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-[#1E293B] bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold text-[#1E293B] bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{isOnlineHost ? 'Voltar à Sala' : 'Sair da Sala'}</span>
@@ -1034,7 +1114,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={returnToMenu}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-[#1E293B] bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold text-[#1E293B] bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Nova Partida</span>
@@ -1044,19 +1124,19 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1">
+      <main className="flex-1 flex flex-col">
         {(effectiveGameState === 'TITLE_MENU' || effectiveGameState === 'PLAYING') && (
-          <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-5">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left/Center Dominant Anchor: Fixed Symmetric Illustrated Board + Legend + Board Question Overlay */}
-              <div className="lg:col-span-8 space-y-4">
+          <div className="w-full max-w-[1920px] mx-auto px-2.5 sm:px-5 py-2 sm:py-3 flex-1 flex flex-col">
+            <div className="grid grid-cols-1 md:grid-cols-12 landscape:grid-cols-12 gap-3 sm:gap-4 items-start flex-1">
+              {/* Left/Center Dominant Anchor: Full-Viewport Landscape Board + Legend + Board Question Overlay */}
+              <div className="md:col-span-8 xl:col-span-9 landscape:col-span-8 xl:landscape:col-span-9 space-y-2 sm:space-y-3">
                 {effectiveGameState === 'TITLE_MENU' && (
-                  <div className="space-y-1 pb-1">
-                    <h1 className="text-2xl sm:text-3xl font-bold text-[#1E293B] tracking-tight">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 px-1 max-md:landscape:hidden">
+                    <h1 className="text-lg sm:text-2xl font-bold text-[#1E293B] tracking-tight">
                       Do Início ao Céu pelas Escrituras
                     </h1>
-                    <p className="text-sm text-[#475569]">
-                      Tabuleiro ilustrado com {TOTAL_BEADS} casinhas coloridas ao longo do caminho. Jogue sozinho, no aparelho ou em rede!
+                    <p className="text-xs sm:text-sm text-[#475569]">
+                      {TOTAL_BEADS} casinhas coloridas · Sozinho, no aparelho ou em rede
                     </p>
                   </div>
                 )}
@@ -1091,37 +1171,37 @@ export default function App() {
                 />
 
                 {/* Compact Legend Bar (7 Categories + Black & White Spaces) */}
-                <div className="bg-white border-2 border-[#D9E2EC] rounded-2xl px-4 py-3">
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                <div className="bg-white border-2 border-[#D9E2EC] rounded-2xl px-3 py-2">
+                  <div className="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-9 gap-2">
                     {CATEGORY_LIST.map((cat) => (
-                      <div key={cat.id} className="flex items-center gap-2 min-w-0">
+                      <div key={cat.id} className="flex items-center gap-1.5 min-w-0">
                         <span
-                          className="w-6 h-6 rounded-full shrink-0 flex items-center justify-center text-[9.5px] font-bold border border-black/10"
+                          className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center text-[9px] font-bold border border-black/10"
                           style={{ backgroundColor: cat.colorHex, color: cat.textColorHex }}
                         >
                           {cat.beadLetter}
                         </span>
                         <span
-                          className="text-xs font-medium text-[#334155] truncate"
+                          className="text-[11px] font-medium text-[#334155] truncate"
                           title={cat.name}
                         >
                           {cat.shortName}
                         </span>
                       </div>
                     ))}
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-6 h-6 rounded-full shrink-0 flex items-center justify-center bg-[#1E293B] text-white">
-                        <Pause className="w-3 h-3" aria-hidden="true" />
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center bg-[#1E293B] text-white">
+                        <Pause className="w-2.5 h-2.5" aria-hidden="true" />
                       </span>
-                      <span className="text-xs font-medium text-[#334155] truncate">
+                      <span className="text-[11px] font-medium text-[#334155] truncate">
                         Perde 1 rodada
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-6 h-6 rounded-full shrink-0 flex items-center justify-center bg-white text-[#2563EB] border border-[#1E293B]">
-                        <Sparkles className="w-3 h-3" aria-hidden="true" />
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center bg-white text-[#2563EB] border border-[#1E293B]">
+                        <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />
                       </span>
-                      <span className="text-xs font-medium text-[#334155] truncate">
+                      <span className="text-[11px] font-medium text-[#334155] truncate">
                         Carta Surpresa
                       </span>
                     </div>
@@ -1130,7 +1210,7 @@ export default function App() {
               </div>
 
               {/* Right Column: Setup Panel (Initial) or Live Dice, Status & Player Standings */}
-              <div className="lg:col-span-4 space-y-4">
+              <div className="md:col-span-4 xl:col-span-3 landscape:col-span-4 xl:landscape:col-span-3 space-y-3 md:max-h-[calc(100dvh-70px)] landscape:max-h-[calc(100dvh-64px)] md:overflow-y-auto landscape:overflow-y-auto pr-0.5">
                 {effectiveGameState === 'TITLE_MENU' && (
                   <SetupPanel
                     mode={mode}
@@ -1162,7 +1242,7 @@ export default function App() {
                     onOnlineSetDifficulty={online.setDifficulty}
                     onOnlineAddBot={online.addBot}
                     onOnlineRemovePlayer={online.removePlayer}
-                    onOnlineStartMatch={online.startMatch}
+                    onOnlineStartMatch={handleStartOnlineMatch}
                   />
                 )}
 
@@ -1334,6 +1414,50 @@ export default function App() {
       )}
 
       {showRules && <RulesModal onClose={() => setShowRules(false)} />}
+
+      {isMobilePortrait && !dismissedPortraitNotice && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/65 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="portrait-orientation-title"
+        >
+          <div className="w-full max-w-sm bg-white border-2 border-[#1E293B] rounded-2xl p-6 text-center shadow-2xl space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE] mx-auto flex items-center justify-center">
+              <RotateCw className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1.5">
+              <h2 id="portrait-orientation-title" className="text-lg font-bold text-[#1E293B]">
+                Melhor visão com tela deitada
+              </h2>
+              <p className="text-sm text-[#475569] leading-relaxed">
+                Gire o aparelho na horizontal ou toque abaixo para abrir o tabuleiro em tela cheia deitada.
+              </p>
+            </div>
+            <div className="space-y-2 pt-1">
+              <button
+                type="button"
+                onClick={async () => {
+                  await enterLandscapeFullscreen();
+                  setIsFullscreenActive(isNativeFullscreen());
+                  setDismissedPortraitNotice(true);
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors whitespace-nowrap shrink-0"
+              >
+                <Maximize2 className="w-4 h-4" aria-hidden="true" />
+                <span>Abrir em Tela Cheia Deitada</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDismissedPortraitNotice(true)}
+                className="w-full py-2 px-4 rounded-xl text-xs font-semibold text-[#475569] hover:text-[#1E293B] hover:bg-[#F1F5F9] transition-colors whitespace-nowrap shrink-0"
+              >
+                Continuar mesmo assim
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

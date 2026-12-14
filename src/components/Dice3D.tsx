@@ -223,7 +223,7 @@ export function BoardDiceOverlay({
     <>
       {/* Bandeja discreta no canto superior esquerdo (área de céu/nuvens) para clicar e jogar */}
       {!isThrowingStage && (
-        <div className="absolute top-3 left-3 z-20">
+        <div className="absolute top-2 left-2 sm:top-3 sm:left-3 z-20 origin-top-left scale-[0.78] sm:scale-95 md:scale-100">
           <button
             type="button"
             onClick={onRoll}
@@ -260,7 +260,7 @@ export function BoardDiceOverlay({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, scale: 0.72, transition: { duration: 0.22 } }}
-            className="absolute inset-0 z-30 pointer-events-none flex items-center justify-center"
+            className="absolute inset-0 z-30 pointer-events-none flex items-center justify-center scale-75 sm:scale-95 md:scale-100"
           >
             <div className="relative flex flex-col items-center justify-center">
               {/* Sombra realista projetada no gramado do tabuleiro acompanhando a altura dos quiques */}

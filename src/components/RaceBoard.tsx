@@ -414,7 +414,7 @@ export function RaceBoard({
   const inspectedInfo = inspectedSpace ? describeSpace(inspectedSpace) : null;
 
   return (
-    <div className="relative rounded-3xl p-2.5 sm:p-3.5 shadow-md overflow-hidden bg-[#C7A77B] border-2 border-[#AD8B5C]">
+    <div className="relative rounded-2xl sm:rounded-3xl p-1.5 sm:p-2.5 shadow-md overflow-hidden bg-[#C7A77B] border-2 border-[#AD8B5C]">
       {woodLoaded && (
         <img
           src={WOOD_BACKDROP_SRC}
@@ -426,23 +426,23 @@ export function RaceBoard({
         />
       )}
 
-      <div className="relative z-10 rounded-2xl bg-[#FAF9F2] border-2 border-[#E2DAC8] shadow-inner overflow-hidden p-2 sm:p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[#D8D1C0]/85">
-          <p className="text-xs font-medium text-[#334155]">
+      <div className="relative z-10 rounded-xl sm:rounded-2xl bg-[#FAF9F2] border-2 border-[#E2DAC8] shadow-inner overflow-hidden p-1.5 sm:p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-[#D8D1C0]/85">
+          <p className="text-[11px] sm:text-xs font-medium text-[#334155]">
             Caminho com {TOTAL_BEADS} casinhas coloridas · Clique no dado 3D ou no pino para jogar
           </p>
           {canRoll && activePlayer && !activePlayer.isBot && (
             <button
               type="button"
               onClick={onRollFromBoard}
-              className="text-xs font-semibold text-[#1D4ED8] underline underline-offset-4 hover:opacity-75 transition-opacity whitespace-nowrap shrink-0"
+              className="text-[11px] sm:text-xs font-semibold text-[#1D4ED8] underline underline-offset-4 hover:opacity-75 transition-opacity whitespace-nowrap shrink-0"
             >
               Lançar dado para {activePlayer.name}
             </button>
           )}
         </div>
 
-        <div className="relative">
+        <div className="relative mx-auto aspect-[1200/896] w-[min(100%,calc((100dvh-185px)*1200/896))] landscape:w-[min(100%,calc((100dvh-152px)*1200/896))] max-md:landscape:w-[min(100%,calc((100dvh-108px)*1200/896))]">
           {isPlaying && activePlayer && (
             <BoardDiceOverlay
               value={diceValue}
@@ -458,18 +458,17 @@ export function RaceBoard({
           )}
 
           {boardOverlay && (
-            <div className="fixed inset-0 sm:absolute sm:inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-[#0F172A]/45 sm:rounded-xl">
+            <div className="fixed inset-0 sm:absolute sm:inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-[#0F172A]/45 rounded-xl">
               {boardOverlay}
             </div>
           )}
 
-          <div className="w-full overflow-x-auto">
-            <svg
-              viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-              className="w-full h-auto min-w-[660px] rounded-xl overflow-hidden select-none"
-              role="img"
-              aria-label={`Tabuleiro cartoon ilustrado com ${TOTAL_BEADS} casinhas coloridas, pinos 3D e dado lançado sobre o mapa`}
-            >
+          <svg
+            viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+            className="w-full h-full block rounded-xl overflow-hidden select-none"
+            role="img"
+            aria-label={`Tabuleiro cartoon ilustrado com ${TOTAL_BEADS} casinhas coloridas, pinos 3D e dado lançado sobre o mapa`}
+          >
               <defs>
                 <filter id="bead-shadow" x="-30%" y="-30%" width="160%" height="160%">
                   <feDropShadow dx="0" dy="1.5" stdDeviation="1.6" floodColor="#1E293B" floodOpacity="0.28" />
@@ -929,8 +928,7 @@ export function RaceBoard({
                   </g>
                 );
               })}
-            </svg>
-          </div>
+          </svg>
         </div>
 
         {inspectedInfo && (
