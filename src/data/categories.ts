@@ -135,22 +135,22 @@ export const PLAYER_PRESETS: Array<{
   { defaultName: 'Jogador 4', botDefaultName: 'IA Barnabé', colorHex: '#BE123C', tokenShape: 'star' },
 ];
 
-export const TOTAL_BEADS = 100;
-export const FINISH_INDEX = 101;
+export const TOTAL_BEADS = 72;
+export const FINISH_INDEX = 73;
 
 // Posições exatas das 3 casas pretas (perde 1 rodada)
-const BLACK_SPACES = new Set<number>([24, 56, 84]);
+const BLACK_SPACES = new Set<number>([17, 39, 59]);
 
 // Posições exatas das 8 casas brancas (carta surpresa)
-const WHITE_SPACES = new Set<number>([8, 19, 32, 45, 61, 73, 88, 95]);
+const WHITE_SPACES = new Set<number>([6, 13, 23, 33, 45, 52, 63, 69]);
 
-// Posições exatas das 5 casas da categoria Desafio Extra (menor quantidade)
-const DESAFIO_SPACES = new Set<number>([14, 37, 65, 79, 98]);
+// Posições exatas das 4 casas da categoria Desafio Extra (menor quantidade)
+const DESAFIO_SPACES = new Set<number>([10, 28, 49, 67]);
 
 /**
- * Gera um tabuleiro de 100 bolinhas:
- * - 84 casinhas distribuídas igualmente (14 de cada uma das 6 categorias principais)
- * - 5 casinhas da categoria Desafio Extra (perguntas um pouco mais difíceis)
+ * Gera um tabuleiro de 72 casinhas coloridas ao longo da estrada (sem casas sobre as 3 pontes):
+ * - 57 casinhas distribuídas entre as 6 categorias principais
+ * - 4 casinhas da categoria Desafio Extra (perguntas um pouco mais difíceis)
  * - 3 casas pretas (perde 1 rodada)
  * - 8 casas brancas (carta surpresa)
  */

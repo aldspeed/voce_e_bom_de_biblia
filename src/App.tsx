@@ -75,6 +75,8 @@ export default function App() {
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
   const [turnPhase, setTurnPhase] = useState<TurnPhase>('READY_TO_ROLL');
   const [diceValue, setDiceValue] = useState<number>(1);
+  const [diceLanded, setDiceLanded] = useState<boolean>(false);
+  const [rollId, setRollId] = useState<number>(0);
   const [previousPosition, setPreviousPosition] = useState<number>(0);
   const [targetPosition, setTargetPosition] = useState<number>(0);
   const [pathTrail, setPathTrail] = useState<number[]>([]);
@@ -192,6 +194,8 @@ export default function App() {
     setActivePlayerIndex(0);
     setTurnPhase('READY_TO_ROLL');
     setDiceValue(1);
+    setDiceLanded(false);
+    setRollId(0);
     setPreviousPosition(0);
     setTargetPosition(0);
     setPathTrail([]);
@@ -202,7 +206,7 @@ export default function App() {
     setReaction(null);
     setIsShaking(false);
     setWinner(null);
-    setStatusMessage(`Vez de ${initialPlayers[0].name}. Clique no pino ou em Rolar Dado.`);
+    setStatusMessage(`Vez de ${initialPlayers[0].name}. Clique no dado 3D ou no pino para jogar.`);
     setGameState('PLAYING');
   }, [clearScheduledTimers, createPlayersFromConfig]);
 
@@ -213,6 +217,7 @@ export default function App() {
     setSpecialModal(null);
     setReaction(null);
     setIsShaking(false);
+    setDiceLanded(false);
     setPathTrail([]);
     setGameState('TITLE_MENU');
   }, [clearScheduledTimers]);
@@ -296,29 +301,34 @@ export default function App() {
     const currentPlayer = players[activePlayerIndex];
     if (!currentPlayer) return;
 
-    setTurnPhase('ROLLING');
     const finalRoll = Math.floor(Math.random() * 6) + 1;
     const prevPos = currentPlayer.position;
     const nextTarget = Math.min(FINISH_INDEX, prevPos + finalRoll);
+
+    setRollId((id) => id + 1);
+    setDiceValue(finalRoll);
+    setDiceLanded(false);
+    setTurnPhase('ROLLING');
     setPreviousPosition(prevPos);
     setTargetPosition(nextTarget);
     setTrailDirection('forward');
+    setStatusMessage(`${currentPlayer.name} lançou o dado 3D sobre o tabuleiro...`);
 
     const stepsList: number[] = [];
     for (let pos = prevPos + 1; pos <= nextTarget; pos++) {
       stepsList.push(pos);
     }
 
-    const tickTimes = [60, 140, 230, 330];
-    tickTimes.forEach((ms) => {
+    // Efeitos sonoros sincronizados com o voo e os dois quiques do dado 3D no tabuleiro
+    [160, 410, 660].forEach((ms) => {
       scheduleTimer(() => {
-        setDiceValue(Math.floor(Math.random() * 6) + 1);
         soundFX.playDiceTick();
       }, ms);
     });
 
+    // Dado 3D assenta no tabuleiro revelando o resultado
     scheduleTimer(() => {
-      setDiceValue(finalRoll);
+      setDiceLanded(true);
       setPathTrail(stepsList);
       setTurnPhase('MOVING');
       setStatusMessage(
@@ -326,6 +336,10 @@ export default function App() {
           nextTarget === FINISH_INDEX ? 'o Céu' : `a casa ${nextTarget}`
         }.`
       );
+
+      scheduleTimer(() => {
+        setDiceLanded(false);
+      }, 480);
 
       const totalSteps = stepsList.length;
       stepsList.forEach((stepPos, idx) => {
@@ -340,11 +354,11 @@ export default function App() {
           if (idx === totalSteps - 1) {
             scheduleTimer(() => {
               resolveLandingSpace(nextTarget, currentPlayer);
-            }, 320);
+            }, 340);
           }
-        }, (idx + 1) * 210);
+        }, 280 + (idx + 1) * 210);
       });
-    }, 440);
+    }, 840);
   }, [activePlayerIndex, players, resolveLandingSpace, scheduleTimer, turnPhase]);
 
   const handleSelectOption = useCallback(
@@ -759,7 +773,7 @@ export default function App() {
                       Do Início ao Céu pelas Escrituras
                     </h1>
                     <p className="text-sm text-[#475569]">
-                      Tabuleiro ilustrado com 100 bolinhas coloridas. Escolha sua turma ao lado e role o dado!
+                      Tabuleiro ilustrado com {TOTAL_BEADS} bolinhas coloridas ao longo do caminho. Escolha sua turma ao lado e role o dado!
                     </p>
                   </div>
                 )}
@@ -779,6 +793,11 @@ export default function App() {
                   pathTrail={gameState === 'PLAYING' ? pathTrail : []}
                   trailDirection={trailDirection}
                   canRoll={gameState === 'PLAYING' && turnPhase === 'READY_TO_ROLL'}
+                  isPlaying={gameState === 'PLAYING'}
+                  diceValue={diceValue}
+                  diceRolling={gameState === 'PLAYING' && turnPhase === 'ROLLING'}
+                  diceLanded={gameState === 'PLAYING' && diceLanded}
+                  rollId={rollId}
                   onRollFromBoard={handleRollDice}
                 />
 
