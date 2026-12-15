@@ -437,6 +437,7 @@ export function RaceBoard({
       )}
 
       <div
+        style={fullScreenMode ? { containerType: 'size' } : undefined}
         className={
           fullScreenMode
             ? 'relative z-10 w-full h-full flex items-center justify-center'
@@ -463,7 +464,7 @@ export function RaceBoard({
         <div
           className={
             fullScreenMode
-              ? 'relative aspect-[1200/896] w-[min(100%,calc((100dvh-58px)*1200/896))] rounded-xl sm:rounded-2xl bg-[#FAF9F2] border-2 border-[#E2DAC8] shadow-xl overflow-hidden'
+              ? 'relative aspect-[1200/896] w-[min(100cqw,calc(100cqh*1200/896))] rounded-xl sm:rounded-2xl bg-[#FAF9F2] border-2 border-[#E2DAC8] shadow-xl overflow-hidden'
               : 'relative mx-auto aspect-[1200/896] w-[min(100%,calc((100dvh-185px)*1200/896))] landscape:w-[min(100%,calc((100dvh-152px)*1200/896))] max-md:landscape:w-[min(100%,calc((100dvh-108px)*1200/896))]'
           }
         >
@@ -573,14 +574,14 @@ export function RaceBoard({
                 />
               )}
 
-              {/* Logo Rede Apostólica Atos sem fundo no canto inferior direito do tabuleiro */}
+              {/* Logo Rede Apostólica Atos sem fundo na parte superior central (céu) do tabuleiro */}
               {logoLoaded && (
                 <image
                   href={BOARD_LOGO_SRC}
-                  x={1038}
-                  y={738}
-                  width={146}
-                  height={144}
+                  x={562}
+                  y={37}
+                  width={76}
+                  height={75}
                   preserveAspectRatio="xMidYMid meet"
                   filter="url(#logo-glow)"
                   pointerEvents="none"

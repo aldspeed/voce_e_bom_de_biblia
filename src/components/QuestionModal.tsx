@@ -56,7 +56,7 @@ export function QuestionModal({
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.95, y: 8 }}
       transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-      className="w-full max-w-4xl max-h-[96dvh] overflow-y-auto bg-white border-2 border-[#1E293B] rounded-2xl shadow-2xl"
+      className="w-full max-w-4xl max-h-full overflow-y-auto bg-white border-2 border-[#1E293B] rounded-2xl shadow-2xl"
       role="dialog"
       aria-modal="true"
       aria-labelledby="question-prompt-title"
@@ -106,8 +106,8 @@ export function QuestionModal({
           {question.prompt}
         </h2>
 
-        {/* Answer Options: 2x2 grid in landscape/tablet/desktop so all 4 alternatives fit below the question */}
-        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 landscape:grid-cols-2 gap-2 sm:gap-2.5">
+        {/* Answer Options: 2x2 grid so all 4 alternatives fit below the question without vertical scrolling */}
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:gap-2.5">
           {question.options.map((option, idx) => {
             const isSelected = selectedIndex === idx;
             const isAnswer = question.correctIndex === idx;
@@ -160,7 +160,7 @@ export function QuestionModal({
 
         {/* Feedback */}
         {answered && (
-          <div className="mt-3 pt-2.5 border-t border-[#E2E8F0] flex flex-col sm:flex-row landscape:flex-row sm:items-center landscape:items-center justify-between gap-3">
+          <div className="mt-3 pt-2.5 border-t border-[#E2E8F0] flex flex-row items-center justify-between gap-3">
             <div className="space-y-0.5 min-w-0 flex-1">
               <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold">
                 {isCorrect ? (

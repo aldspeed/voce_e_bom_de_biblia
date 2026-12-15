@@ -3,8 +3,8 @@
   "short_name": "Jornada Bíblica",
   "description": "Jogo divertido de perguntas bíblicas em forma de corrida com tabuleiro ilustrado de 72 casinhas coloridas.",
   "start_url": "/",
-  "display": "fullscreen",
-  "orientation": "landscape",
+  "display": "standalone",
+  "orientation": "any",
   "background_color": "#f3f0e4",
   "theme_color": "#2563eb"
 }

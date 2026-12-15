@@ -4,7 +4,6 @@ import {
   BookOpen,
   Pause,
   RotateCcw,
-  RotateCw,
   Sparkles,
   Users,
   Volume2,
@@ -44,7 +43,11 @@ import {
   SurpriseCard,
   TurnPhase,
 } from './types/game';
-import { enterLandscapeFullscreen, isNativeFullscreen } from './utils/fullscreen';
+import {
+  enterLandscapeFullscreen,
+  exitLandscapeFullscreen,
+  tryLockLandscapeOrientation,
+} from './utils/fullscreen';
 import { soundFX } from './utils/sound';
 import { loadMatchHistory, saveMatchRecord } from './utils/storage';
 
@@ -99,7 +102,7 @@ export default function App() {
   const [history, setHistory] = useState<MatchRecord[]>(() => loadMatchHistory());
   const [reaction, setReaction] = useState<ReactionState | null>(null);
   const [isShaking, setIsShaking] = useState<boolean>(false);
-  const [isPortraitBlocked, setIsPortraitBlocked] = useState<boolean>(() =>
+  const [isPortraitViewport, setIsPortraitViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerHeight > window.innerWidth : false
   );
 
@@ -146,28 +149,15 @@ export default function App() {
   }, [clearScheduledTimers]);
 
   useEffect(() => {
-    void enterLandscapeFullscreen();
-
     const syncOrientation = () => {
-      setIsPortraitBlocked(window.innerHeight > window.innerWidth);
+      setIsPortraitViewport(window.innerHeight > window.innerWidth);
     };
     syncOrientation();
-
-    const ensureFullscreenOnGesture = () => {
-      if (!isNativeFullscreen()) {
-        void enterLandscapeFullscreen();
-      }
-    };
-
     window.addEventListener('resize', syncOrientation);
     window.addEventListener('orientationchange', syncOrientation);
-    window.addEventListener('click', ensureFullscreenOnGesture, { once: true, capture: true });
-    window.addEventListener('keydown', ensureFullscreenOnGesture, { once: true, capture: true });
     return () => {
       window.removeEventListener('resize', syncOrientation);
       window.removeEventListener('orientationchange', syncOrientation);
-      window.removeEventListener('click', ensureFullscreenOnGesture, { capture: true });
-      window.removeEventListener('keydown', ensureFullscreenOnGesture, { capture: true });
     };
   }, []);
 
@@ -286,6 +276,7 @@ export default function App() {
   }, [online]);
 
   const returnToMenu = useCallback(() => {
+    void exitLandscapeFullscreen();
     clearScheduledTimers();
     setShowMatchHud(false);
     setActiveQuestion(null);
@@ -786,6 +777,14 @@ export default function App() {
       : onlineRoom!.gameState
     : gameState;
 
+  useEffect(() => {
+    if (effectiveGameState === 'PLAYING') {
+      void tryLockLandscapeOrientation();
+    } else if (effectiveGameState === 'TITLE_MENU') {
+      void exitLandscapeFullscreen();
+    }
+  }, [effectiveGameState]);
+
   const previewPlayers = useMemo(() => createPlayersFromConfig(), [createPlayersFromConfig]);
   const effectivePlayers: Player[] = isOnlineMatch ? onlineRoom!.players : players;
   const displayedPlayers: Player[] =
@@ -917,9 +916,23 @@ export default function App() {
       </AnimatePresence>
     ) : undefined;
 
+  const shouldRotateBoardLandscape =
+    effectiveGameState === 'PLAYING' && isPortraitViewport;
+
   return (
     <div
-      className={`min-h-dvh w-full flex flex-col bg-[#F3F0E4] text-[#1E293B] ${
+      style={
+        shouldRotateBoardLandscape
+          ? { width: '100dvh', height: '100dvw' }
+          : undefined
+      }
+      className={`${
+        shouldRotateBoardLandscape
+          ? 'fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rotate-90 overflow-hidden'
+          : effectiveGameState === 'PLAYING'
+          ? 'h-dvh w-full overflow-hidden'
+          : 'min-h-dvh w-full'
+      } flex flex-col bg-[#F3F0E4] text-[#1E293B] ${
         isShaking ? 'animate-screen-shake' : ''
       }`}
     >
@@ -1046,13 +1059,13 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col">
+      <main className="flex-1 min-h-0 flex flex-col">
         {effectiveGameState === 'TITLE_MENU' && (
           <div className="w-full max-w-[1920px] mx-auto px-2.5 sm:px-5 py-2 sm:py-3 flex-1 flex flex-col">
-            <div className="grid grid-cols-12 gap-3 sm:gap-4 items-start flex-1">
+            <div className="grid grid-cols-1 md:grid-cols-12 landscape:grid-cols-12 gap-3 sm:gap-4 items-start flex-1">
               {/* Left/Center Dominant Anchor: Illustrated Board Preview + Legend */}
-              <div className="col-span-8 xl:col-span-9 space-y-2 sm:space-y-3">
-                <div className="hidden lg:flex flex-wrap items-baseline justify-between gap-2 px-1">
+              <div className="md:col-span-8 xl:col-span-9 landscape:col-span-8 xl:landscape:col-span-9 space-y-2 sm:space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 px-1 max-md:landscape:hidden">
                   <h1 className="text-lg sm:text-2xl font-bold text-[#1E293B] tracking-tight">
                     Do Início ao Céu pelas Escrituras
                   </h1>
@@ -1080,7 +1093,7 @@ export default function App() {
 
                 {/* Compact Legend Bar (7 Categories + Black & White Spaces) */}
                 <div className="bg-white border-2 border-[#D9E2EC] rounded-2xl px-3 py-2">
-                  <div className="grid grid-cols-5 xl:grid-cols-9 gap-2">
+                  <div className="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-9 gap-2">
                     {CATEGORY_LIST.map((cat) => (
                       <div key={cat.id} className="flex items-center gap-1.5 min-w-0">
                         <span
@@ -1118,7 +1131,7 @@ export default function App() {
               </div>
 
               {/* Right Column: Setup Panel */}
-              <div className="col-span-4 xl:col-span-3 space-y-3 max-h-[calc(100dvh-58px)] overflow-y-auto pr-0.5">
+              <div className="md:col-span-4 xl:col-span-3 landscape:col-span-4 xl:landscape:col-span-3 space-y-3 md:max-h-[calc(100dvh-64px)] landscape:max-h-[calc(100dvh-58px)] md:overflow-y-auto landscape:overflow-y-auto pr-0.5">
                 <SetupPanel
                   mode={mode}
                   onModeChange={handleModeChange}
@@ -1163,7 +1176,7 @@ export default function App() {
         )}
 
         {effectiveGameState === 'PLAYING' && (
-          <div className="w-full h-[calc(100dvh-44px)] flex-1 flex flex-col">
+          <div className="w-full flex-1 min-h-0 flex flex-col">
             <RaceBoard
               spaces={boardSpaces}
               players={displayedPlayers}
@@ -1384,32 +1397,6 @@ export default function App() {
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
-      {isPortraitBlocked && (
-        <div
-          className="fixed inset-0 z-50 bg-[#0F172A] text-white flex items-center justify-center p-6 text-center"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Modo horizontal obrigatório"
-        >
-          <div className="max-w-sm space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-[#1E293B] border border-[#334155] mx-auto flex items-center justify-center">
-              <RotateCw className="w-8 h-8 text-[#60A5FA]" aria-hidden="true" />
-            </div>
-            <h2 className="text-xl font-bold">Modo Horizontal Obrigatório</h2>
-            <p className="text-sm text-[#CBD5E1] leading-relaxed">
-              Este jogo funciona somente com a tela deitada (horizontal). Gire o aparelho para continuar.
-            </p>
-            <button
-              type="button"
-              onClick={() => void enterLandscapeFullscreen()}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors"
-            >
-              <RotateCw className="w-4 h-4" aria-hidden="true" />
-              <span>Ativar Tela Horizontal</span>
-            </button>
           </div>
         </div>
       )}
