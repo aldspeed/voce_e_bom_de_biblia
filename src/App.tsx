@@ -5,9 +5,11 @@ import {
   Pause,
   RotateCcw,
   Sparkles,
+  Users,
   Volume2,
   VolumeX,
   Wifi,
+  X,
 } from 'lucide-react';
 import {
   CATEGORIES,
@@ -90,6 +92,7 @@ export default function App() {
 
   // UI controls & visual feedback
   const [showRules, setShowRules] = useState<boolean>(false);
+  const [showMatchHud, setShowMatchHud] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [history, setHistory] = useState<MatchRecord[]>(() => loadMatchHistory());
   const [reaction, setReaction] = useState<ReactionState | null>(null);
@@ -258,17 +261,20 @@ export default function App() {
     setReaction(null);
     setIsShaking(false);
     setWinner(null);
+    setShowMatchHud(false);
     setStatusMessage(`Vez de ${initialPlayers[0].name}. Clique no dado 3D ou no pino para jogar.`);
     setGameState('PLAYING');
   }, [clearScheduledTimers, createPlayersFromConfig]);
 
   const handleStartOnlineMatch = useCallback(() => {
     void enterLandscapeFullscreen();
+    setShowMatchHud(false);
     online.startMatch();
   }, [online]);
 
   const returnToMenu = useCallback(() => {
     clearScheduledTimers();
+    setShowMatchHud(false);
     setActiveQuestion(null);
     setSelectedOption(null);
     setSpecialModal(null);
@@ -966,7 +972,7 @@ export default function App() {
     >
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
       <header className="sticky top-0 z-30 bg-[#FFFDF8]/95 backdrop-blur-sm border-b border-[#E2DAC8]">
-        <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 h-12 sm:h-14 flex items-center justify-between gap-4 sm:gap-8">
+        <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 h-11 flex items-center justify-between gap-4 sm:gap-8">
           <button
             type="button"
             onClick={() => {
@@ -980,12 +986,24 @@ export default function App() {
                 returnToMenu();
               }
             }}
-            className="text-lg sm:text-xl font-display font-bold tracking-tight text-[#1E293B] whitespace-nowrap shrink-0 hover:opacity-80 transition-opacity"
+            className="text-base sm:text-lg font-display font-bold tracking-tight text-[#1E293B] whitespace-nowrap shrink-0 hover:opacity-80 transition-opacity"
           >
             Jornada Bíblica
           </button>
 
-          <nav className="flex items-center gap-4 sm:gap-7 text-xs sm:text-sm font-medium text-[#475569]">
+          <nav className="flex items-center gap-4 sm:gap-6 text-xs sm:text-sm font-medium text-[#475569] min-w-0">
+            {effectiveGameState === 'PLAYING' && effectiveCurrentPlayer && (
+              <button
+                type="button"
+                onClick={() => setShowMatchHud(true)}
+                className="inline-flex items-center gap-1.5 text-[#1D4ED8] hover:text-[#1E40AF] font-semibold transition-colors whitespace-nowrap shrink-0"
+              >
+                <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate max-w-[170px] sm:max-w-[260px]">
+                  Jogadores ({effectivePlayers.length}) · Vez: {effectiveCurrentPlayer.name}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowRules(true)}
@@ -1076,48 +1094,34 @@ export default function App() {
       </header>
 
       <main className="flex-1 flex flex-col">
-        {(effectiveGameState === 'TITLE_MENU' || effectiveGameState === 'PLAYING') && (
+        {effectiveGameState === 'TITLE_MENU' && (
           <div className="w-full max-w-[1920px] mx-auto px-2.5 sm:px-5 py-2 sm:py-3 flex-1 flex flex-col">
             <div className="grid grid-cols-1 md:grid-cols-12 landscape:grid-cols-12 gap-3 sm:gap-4 items-start flex-1">
-              {/* Left/Center Dominant Anchor: Full-Viewport Landscape Board + Legend + Board Question Overlay */}
+              {/* Left/Center Dominant Anchor: Illustrated Board Preview + Legend */}
               <div className="md:col-span-8 xl:col-span-9 landscape:col-span-8 xl:landscape:col-span-9 space-y-2 sm:space-y-3">
-                {effectiveGameState === 'TITLE_MENU' && (
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 px-1 max-md:landscape:hidden">
-                    <h1 className="text-lg sm:text-2xl font-bold text-[#1E293B] tracking-tight">
-                      Do Início ao Céu pelas Escrituras
-                    </h1>
-                    <p className="text-xs sm:text-sm text-[#475569]">
-                      {TOTAL_BEADS} casinhas coloridas · Sozinho, no aparelho ou em rede
-                    </p>
-                  </div>
-                )}
+                <div className="flex flex-wrap items-baseline justify-between gap-2 px-1 max-md:landscape:hidden">
+                  <h1 className="text-lg sm:text-2xl font-bold text-[#1E293B] tracking-tight">
+                    Do Início ao Céu pelas Escrituras
+                  </h1>
+                  <p className="text-xs sm:text-sm text-[#475569]">
+                    {TOTAL_BEADS} casinhas coloridas · Sozinho, no aparelho ou em rede
+                  </p>
+                </div>
 
                 <RaceBoard
                   spaces={boardSpaces}
                   players={displayedPlayers}
-                  activePlayerIndex={effectiveGameState === 'PLAYING' ? effectiveActiveIndex : 0}
-                  highlightedSpace={
-                    effectiveGameState === 'PLAYING' &&
-                    (effectiveTurnPhase === 'ANSWERING' ||
-                      effectiveTurnPhase === 'FEEDBACK' ||
-                      effectiveTurnPhase === 'SPECIAL_EVENT')
-                      ? effectiveTargetPosition
-                      : null
-                  }
-                  pathTrail={effectiveGameState === 'PLAYING' ? effectivePathTrail : []}
-                  trailDirection={effectiveTrailDirection}
-                  canRoll={
-                    effectiveGameState === 'PLAYING' &&
-                    effectiveTurnPhase === 'READY_TO_ROLL' &&
-                    isMyTurn
-                  }
-                  isPlaying={effectiveGameState === 'PLAYING'}
-                  isRemoteTurn={isRemoteTurn}
+                  activePlayerIndex={0}
+                  highlightedSpace={null}
+                  pathTrail={[]}
+                  trailDirection={trailDirection}
+                  canRoll={false}
+                  isPlaying={false}
+                  isRemoteTurn={false}
                   diceValue={effectiveDiceValue}
-                  diceRolling={effectiveGameState === 'PLAYING' && effectiveTurnPhase === 'ROLLING'}
-                  diceLanded={effectiveGameState === 'PLAYING' && effectiveDiceLanded}
+                  diceRolling={false}
+                  diceLanded={false}
                   rollId={effectiveRollId}
-                  boardOverlay={boardOverlayNode}
                   onRollFromBoard={dispatchRoll}
                 />
 
@@ -1160,160 +1164,71 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Right Column: Setup Panel (Initial) or Live Dice, Status & Player Standings */}
-              <div className="md:col-span-4 xl:col-span-3 landscape:col-span-4 xl:landscape:col-span-3 space-y-3 md:max-h-[calc(100dvh-70px)] landscape:max-h-[calc(100dvh-64px)] md:overflow-y-auto landscape:overflow-y-auto pr-0.5">
-                {effectiveGameState === 'TITLE_MENU' && (
-                  <SetupPanel
-                    mode={mode}
-                    onModeChange={handleModeChange}
-                    playerCount={playerCount}
-                    onPlayerCountChange={setPlayerCount}
-                    globalDifficulty={globalDifficulty}
-                    onGlobalDifficultyChange={setGlobalDifficulty}
-                    individualDifficulty={individualDifficulty}
-                    onToggleIndividualDifficulty={setIndividualDifficulty}
-                    playerDrafts={playerDrafts}
-                    onUpdatePlayerDraft={handleUpdateDraft}
-                    history={history}
-                    onStartGame={startNewGame}
-                    onlineName={onlineName}
-                    onOnlineNameChange={setOnlineName}
-                    joinCode={joinCode}
-                    onJoinCodeChange={(code) => {
-                      setJoinCode(code);
-                      online.clearError();
-                    }}
-                    onlineRoom={onlineRoom}
-                    onlineClientId={online.clientId}
-                    onlineStatus={online.status}
-                    onlineError={online.error}
-                    onCreateOnlineRoom={() => online.createRoom(onlineName, globalDifficulty)}
-                    onJoinOnlineRoom={() => online.joinRoom(joinCode, onlineName)}
-                    onLeaveOnlineRoom={online.leaveRoom}
-                    onOnlineSetDifficulty={online.setDifficulty}
-                    onOnlineAddBot={online.addBot}
-                    onOnlineRemovePlayer={online.removePlayer}
-                    onOnlineStartMatch={handleStartOnlineMatch}
-                  />
-                )}
-
-                {effectiveGameState === 'PLAYING' && effectiveCurrentPlayer && (
-                  <>
-                    <div className="bg-white border-2 border-[#D9E2EC] rounded-2xl px-4 py-3.5 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-medium text-[#64748B]">Andamento da jogada</p>
-                        {isOnlineMatch && onlineRoom && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-[#1D4ED8]">
-                            <Wifi className="w-3 h-3" aria-hidden="true" />
-                            Sala {onlineRoom.code}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-sm text-[#1E293B] leading-relaxed">
-                        {effectiveStatusMessage}
-                      </p>
-                      {isOnlineHost && isActiveOnlineDisconnected && (
-                        <button
-                          type="button"
-                          onClick={online.skipDisconnectedTurn}
-                          className="text-xs font-semibold text-[#DC2626] hover:underline"
-                        >
-                          Pular vez de {effectiveCurrentPlayer.name} (desconectado)
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Player Standings */}
-                    <div className="bg-white border-2 border-[#D9E2EC] rounded-2xl p-4">
-                      <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
-                        <h2 className="text-sm font-semibold text-[#1E293B]">
-                          Corredores no Tabuleiro
-                        </h2>
-                        <span className="text-xs font-mono text-[#64748B] tabular-nums">
-                          Meta: {TOTAL_BEADS} casas · Céu
-                        </span>
-                      </div>
-
-                      <div className="mt-3 space-y-2.5">
-                        {effectivePlayers.map((p, idx) => {
-                          const isTurn = idx === effectiveActiveIndex;
-                          const netPlayer = isOnlineMatch ? (p as OnlineRoomPlayer) : null;
-                          const isSelf = Boolean(netPlayer && netPlayer.clientId === online.clientId);
-                          const progressPct = Math.min(
-                            100,
-                            Math.round((p.position / TOTAL_BEADS) * 100)
-                          );
-                          return (
-                            <div
-                              key={p.id}
-                              className={`p-3 rounded-xl border-2 transition-colors ${
-                                isTurn
-                                  ? 'bg-[#EFF6FF] border-[#2563EB]'
-                                  : 'bg-[#F8FAFC] border-[#E2E8F0]'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <span
-                                    className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center border-2 border-[#1E293B]"
-                                    style={{ backgroundColor: p.colorHex }}
-                                  >
-                                    <TokenIcon
-                                      shape={p.tokenShape}
-                                      isBot={p.isBot}
-                                      className="w-5 h-5"
-                                    />
-                                  </span>
-                                  <div className="min-w-0">
-                                    <p className="text-sm font-semibold text-[#1E293B] truncate">
-                                      {p.name}
-                                      {isSelf ? ' (Você)' : ''}
-                                    </p>
-                                    <p className="text-[11px] text-[#64748B]">
-                                      {p.isBot ? 'IA · ' : ''}
-                                      {DIFFICULTIES[p.difficulty].name}
-                                      {netPlayer && !p.isBot && !netPlayer.connected
-                                        ? ' · Desconectado'
-                                        : ''}
-                                      {p.skipNextTurn ? ' · Perde próxima rodada' : ''}
-                                      {isTurn && !p.skipNextTurn ? ' · Jogando agora' : ''}
-                                    </p>
-                                  </div>
-                                </div>
-
-                                <div className="text-right shrink-0">
-                                  <p className="text-xs font-mono font-semibold text-[#1E293B] tabular-nums">
-                                    {p.position === 0
-                                      ? 'Início'
-                                      : p.position === FINISH_INDEX
-                                      ? 'Céu'
-                                      : `Casa ${p.position}/${TOTAL_BEADS}`}
-                                  </p>
-                                  <p className="text-[11px] font-mono text-[#64748B] tabular-nums">
-                                    {p.correctAnswers}/{p.totalAnswers} acertos
-                                  </p>
-                                </div>
-                              </div>
-
-                              <div className="mt-2.5 h-1.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
-                                <div
-                                  className="h-full rounded-full transition-transform duration-300 origin-left"
-                                  style={{
-                                    width: '100%',
-                                    backgroundColor: p.colorHex,
-                                    transform: `scaleX(${progressPct / 100})`,
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </>
-                )}
+              {/* Right Column: Setup Panel */}
+              <div className="md:col-span-4 xl:col-span-3 landscape:col-span-4 xl:landscape:col-span-3 space-y-3 md:max-h-[calc(100dvh-64px)] landscape:max-h-[calc(100dvh-58px)] md:overflow-y-auto landscape:overflow-y-auto pr-0.5">
+                <SetupPanel
+                  mode={mode}
+                  onModeChange={handleModeChange}
+                  playerCount={playerCount}
+                  onPlayerCountChange={setPlayerCount}
+                  globalDifficulty={globalDifficulty}
+                  onGlobalDifficultyChange={setGlobalDifficulty}
+                  individualDifficulty={individualDifficulty}
+                  onToggleIndividualDifficulty={setIndividualDifficulty}
+                  playerDrafts={playerDrafts}
+                  onUpdatePlayerDraft={handleUpdateDraft}
+                  history={history}
+                  onStartGame={startNewGame}
+                  onlineName={onlineName}
+                  onOnlineNameChange={setOnlineName}
+                  joinCode={joinCode}
+                  onJoinCodeChange={(code) => {
+                    setJoinCode(code);
+                    online.clearError();
+                  }}
+                  onlineRoom={onlineRoom}
+                  onlineClientId={online.clientId}
+                  onlineStatus={online.status}
+                  onlineError={online.error}
+                  onCreateOnlineRoom={() => online.createRoom(onlineName, globalDifficulty)}
+                  onJoinOnlineRoom={() => online.joinRoom(joinCode, onlineName)}
+                  onLeaveOnlineRoom={online.leaveRoom}
+                  onOnlineSetDifficulty={online.setDifficulty}
+                  onOnlineAddBot={online.addBot}
+                  onOnlineRemovePlayer={online.removePlayer}
+                  onOnlineStartMatch={handleStartOnlineMatch}
+                />
               </div>
             </div>
+          </div>
+        )}
+
+        {effectiveGameState === 'PLAYING' && (
+          <div className="w-full h-[calc(100dvh-44px)] flex-1 flex flex-col">
+            <RaceBoard
+              spaces={boardSpaces}
+              players={displayedPlayers}
+              activePlayerIndex={effectiveActiveIndex}
+              highlightedSpace={
+                effectiveTurnPhase === 'ANSWERING' ||
+                effectiveTurnPhase === 'FEEDBACK' ||
+                effectiveTurnPhase === 'SPECIAL_EVENT'
+                  ? effectiveTargetPosition
+                  : null
+              }
+              pathTrail={effectivePathTrail}
+              trailDirection={effectiveTrailDirection}
+              canRoll={effectiveTurnPhase === 'READY_TO_ROLL' && isMyTurn}
+              isPlaying={true}
+              isRemoteTurn={isRemoteTurn}
+              diceValue={effectiveDiceValue}
+              diceRolling={effectiveTurnPhase === 'ROLLING'}
+              diceLanded={effectiveDiceLanded}
+              rollId={effectiveRollId}
+              fullScreenMode={true}
+              boardOverlay={boardOverlayNode}
+              onRollFromBoard={dispatchRoll}
+            />
           </div>
         )}
 
@@ -1355,6 +1270,164 @@ export default function App() {
       )}
 
       {showRules && <RulesModal onClose={() => setShowRules(false)} />}
+
+      {effectiveGameState === 'PLAYING' && showMatchHud && effectiveCurrentPlayer && (
+        <div
+          className="fixed inset-0 z-40 flex justify-end bg-[#0F172A]/45 backdrop-blur-[1px]"
+          onClick={() => setShowMatchHud(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Corredores, andamento e legenda"
+        >
+          <div
+            className="w-full max-w-sm h-full bg-[#FFFDF8] border-l-2 border-[#D9E2EC] shadow-2xl p-4 overflow-y-auto space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-2.5 border-b border-[#E2E8F0]">
+              <h2 className="text-base font-bold text-[#1E293B]">Andamento e Corredores</h2>
+              <button
+                type="button"
+                onClick={() => setShowMatchHud(false)}
+                aria-label="Fechar painel"
+                className="p-1.5 rounded-lg text-[#475569] hover:text-[#1E293B] hover:bg-[#F1F5F9]"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="bg-white border border-[#D9E2EC] rounded-xl px-3.5 py-3 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-[#64748B]">Andamento da jogada</p>
+                {isOnlineMatch && onlineRoom && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-[#1D4ED8]">
+                    <Wifi className="w-3 h-3" aria-hidden="true" />
+                    Sala {onlineRoom.code}
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-[#1E293B] leading-relaxed">{effectiveStatusMessage}</p>
+              {isOnlineHost && isActiveOnlineDisconnected && (
+                <button
+                  type="button"
+                  onClick={online.skipDisconnectedTurn}
+                  className="text-xs font-semibold text-[#DC2626] hover:underline"
+                >
+                  Pular vez de {effectiveCurrentPlayer.name} (desconectado)
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-[#334155]">Corredores no Tabuleiro</h3>
+                <span className="text-[11px] font-mono text-[#64748B] tabular-nums">
+                  Meta: {TOTAL_BEADS} casas · Céu
+                </span>
+              </div>
+
+              {effectivePlayers.map((p, idx) => {
+                const isTurn = idx === effectiveActiveIndex;
+                const netPlayer = isOnlineMatch ? (p as OnlineRoomPlayer) : null;
+                const isSelf = Boolean(netPlayer && netPlayer.clientId === online.clientId);
+                const progressPct = Math.min(100, Math.round((p.position / TOTAL_BEADS) * 100));
+                return (
+                  <div
+                    key={p.id}
+                    className={`p-3 rounded-xl border-2 transition-colors ${
+                      isTurn ? 'bg-[#EFF6FF] border-[#2563EB]' : 'bg-white border-[#E2E8F0]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center border-2 border-[#1E293B]"
+                          style={{ backgroundColor: p.colorHex }}
+                        >
+                          <TokenIcon shape={p.tokenShape} isBot={p.isBot} className="w-5 h-5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#1E293B] truncate">
+                            {p.name}
+                            {isSelf ? ' (Você)' : ''}
+                          </p>
+                          <p className="text-[11px] text-[#64748B]">
+                            {p.isBot ? 'IA · ' : ''}
+                            {DIFFICULTIES[p.difficulty].name}
+                            {netPlayer && !p.isBot && !netPlayer.connected
+                              ? ' · Desconectado'
+                              : ''}
+                            {p.skipNextTurn ? ' · Perde próxima rodada' : ''}
+                            {isTurn && !p.skipNextTurn ? ' · Jogando agora' : ''}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <p className="text-xs font-mono font-semibold text-[#1E293B] tabular-nums">
+                          {p.position === 0
+                            ? 'Início'
+                            : p.position === FINISH_INDEX
+                            ? 'Céu'
+                            : `Casa ${p.position}/${TOTAL_BEADS}`}
+                        </p>
+                        <p className="text-[11px] font-mono text-[#64748B] tabular-nums">
+                          {p.correctAnswers}/{p.totalAnswers} acertos
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-2 h-1.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-transform duration-300 origin-left"
+                        style={{
+                          width: '100%',
+                          backgroundColor: p.colorHex,
+                          transform: `scaleX(${progressPct / 100})`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="pt-2 border-t border-[#E2E8F0] space-y-2">
+              <h3 className="text-xs font-semibold text-[#334155]">Legenda das casinhas</h3>
+              <div className="grid grid-cols-2 gap-2">
+                {CATEGORY_LIST.map((cat) => (
+                  <div key={cat.id} className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center text-[9px] font-bold border border-black/10"
+                      style={{ backgroundColor: cat.colorHex, color: cat.textColorHex }}
+                    >
+                      {cat.beadLetter}
+                    </span>
+                    <span className="text-[11px] font-medium text-[#334155] truncate">
+                      {cat.shortName}
+                    </span>
+                  </div>
+                ))}
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center bg-[#1E293B] text-white">
+                    <Pause className="w-2.5 h-2.5" aria-hidden="true" />
+                  </span>
+                  <span className="text-[11px] font-medium text-[#334155] truncate">
+                    Perde 1 rodada
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center bg-white text-[#2563EB] border border-[#1E293B]">
+                    <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />
+                  </span>
+                  <span className="text-[11px] font-medium text-[#334155] truncate">
+                    Carta Surpresa
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

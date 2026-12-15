@@ -24,6 +24,7 @@ interface RaceBoardProps {
   diceRolling: boolean;
   diceLanded: boolean;
   rollId: number;
+  fullScreenMode?: boolean;
   boardOverlay?: ReactNode;
   onRollFromBoard: () => void;
 }
@@ -373,6 +374,7 @@ export function RaceBoard({
   diceRolling,
   diceLanded,
   rollId,
+  fullScreenMode = false,
   boardOverlay,
   onRollFromBoard,
 }: RaceBoardProps) {
@@ -414,7 +416,13 @@ export function RaceBoard({
   const inspectedInfo = inspectedSpace ? describeSpace(inspectedSpace) : null;
 
   return (
-    <div className="relative rounded-2xl sm:rounded-3xl p-1.5 sm:p-2.5 shadow-md overflow-hidden bg-[#C7A77B] border-2 border-[#AD8B5C]">
+    <div
+      className={
+        fullScreenMode
+          ? 'relative w-full h-full flex items-center justify-center p-1 sm:p-2 overflow-hidden bg-[#C7A77B]'
+          : 'relative rounded-2xl sm:rounded-3xl p-1.5 sm:p-2.5 shadow-md overflow-hidden bg-[#C7A77B] border-2 border-[#AD8B5C]'
+      }
+    >
       {woodLoaded && (
         <img
           src={WOOD_BACKDROP_SRC}
@@ -426,23 +434,37 @@ export function RaceBoard({
         />
       )}
 
-      <div className="relative z-10 rounded-xl sm:rounded-2xl bg-[#FAF9F2] border-2 border-[#E2DAC8] shadow-inner overflow-hidden p-1.5 sm:p-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-[#D8D1C0]/85">
-          <p className="text-[11px] sm:text-xs font-medium text-[#334155]">
-            Caminho com {TOTAL_BEADS} casinhas coloridas · Clique no dado 3D ou no pino para jogar
-          </p>
-          {canRoll && activePlayer && !activePlayer.isBot && (
-            <button
-              type="button"
-              onClick={onRollFromBoard}
-              className="text-[11px] sm:text-xs font-semibold text-[#1D4ED8] underline underline-offset-4 hover:opacity-75 transition-opacity whitespace-nowrap shrink-0"
-            >
-              Lançar dado para {activePlayer.name}
-            </button>
-          )}
-        </div>
+      <div
+        className={
+          fullScreenMode
+            ? 'relative z-10 w-full h-full flex items-center justify-center'
+            : 'relative z-10 rounded-xl sm:rounded-2xl bg-[#FAF9F2] border-2 border-[#E2DAC8] shadow-inner overflow-hidden p-1.5 sm:p-2.5'
+        }
+      >
+        {!fullScreenMode && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-[#D8D1C0]/85">
+            <p className="text-[11px] sm:text-xs font-medium text-[#334155]">
+              Caminho com {TOTAL_BEADS} casinhas coloridas · Clique no dado 3D ou no pino para jogar
+            </p>
+            {canRoll && activePlayer && !activePlayer.isBot && (
+              <button
+                type="button"
+                onClick={onRollFromBoard}
+                className="text-[11px] sm:text-xs font-semibold text-[#1D4ED8] underline underline-offset-4 hover:opacity-75 transition-opacity whitespace-nowrap shrink-0"
+              >
+                Lançar dado para {activePlayer.name}
+              </button>
+            )}
+          </div>
+        )}
 
-        <div className="relative mx-auto aspect-[1200/896] w-[min(100%,calc((100dvh-185px)*1200/896))] landscape:w-[min(100%,calc((100dvh-152px)*1200/896))] max-md:landscape:w-[min(100%,calc((100dvh-108px)*1200/896))]">
+        <div
+          className={
+            fullScreenMode
+              ? 'relative aspect-[1200/896] w-[min(100%,calc((100dvh-58px)*1200/896))] rounded-xl sm:rounded-2xl bg-[#FAF9F2] border-2 border-[#E2DAC8] shadow-xl overflow-hidden'
+              : 'relative mx-auto aspect-[1200/896] w-[min(100%,calc((100dvh-185px)*1200/896))] landscape:w-[min(100%,calc((100dvh-152px)*1200/896))] max-md:landscape:w-[min(100%,calc((100dvh-108px)*1200/896))]'
+          }
+        >
           {isPlaying && activePlayer && (
             <BoardDiceOverlay
               value={diceValue}
@@ -457,8 +479,28 @@ export function RaceBoard({
             />
           )}
 
+          {fullScreenMode && inspectedIndex !== null && inspectedInfo && (
+            <div className="absolute bottom-2.5 left-2.5 right-2.5 sm:right-auto sm:max-w-md z-20 rounded-xl bg-[#FFFDF7]/95 border border-[#CBD5E1] px-3 py-2 shadow-lg flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className="w-3 h-3 rounded-full shrink-0 border border-black/20"
+                  style={{ backgroundColor: inspectedInfo.accent }}
+                />
+                <span className="font-semibold text-[#1E293B] shrink-0">{inspectedInfo.title}</span>
+                <span className="text-[#475569] truncate">{inspectedInfo.detail}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectedIndex(null)}
+                className="text-[11px] font-semibold text-[#2563EB] hover:underline whitespace-nowrap shrink-0"
+              >
+                Fechar
+              </button>
+            </div>
+          )}
+
           {boardOverlay && (
-            <div className="fixed inset-0 sm:absolute sm:inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-[#0F172A]/45 rounded-xl">
+            <div className="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-5 bg-[#0F172A]/55 backdrop-blur-[2px]">
               {boardOverlay}
             </div>
           )}
@@ -931,7 +973,7 @@ export function RaceBoard({
           </svg>
         </div>
 
-        {inspectedInfo && (
+        {!fullScreenMode && inspectedInfo && (
           <div className="mt-2 pt-2 border-t border-[#D8D1C0]/85 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2.5 min-w-0">
               <span

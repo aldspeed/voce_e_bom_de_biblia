@@ -26,11 +26,11 @@ export function SpecialSpaceModal({
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.94, y: 12 }}
+      initial={{ opacity: 0, scale: 0.95, y: 10 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.94, y: 8 }}
+      exit={{ opacity: 0, scale: 0.95, y: 8 }}
       transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-      className="w-full max-w-md max-h-[92vh] sm:max-h-[94%] overflow-y-auto bg-white border-2 border-[#1E293B] rounded-2xl shadow-2xl"
+      className="w-full max-w-2xl max-h-[95dvh] overflow-y-auto bg-white border-2 border-[#1E293B] rounded-2xl shadow-2xl"
       role="dialog"
       aria-modal="true"
       aria-labelledby="special-space-title"
