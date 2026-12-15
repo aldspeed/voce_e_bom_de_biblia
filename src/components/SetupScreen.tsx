@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import {
-  Bot,
   Check,
   Copy,
   LogOut,
   Play,
-  Plus,
   Trash2,
   Trophy,
   User,
@@ -15,6 +13,7 @@ import {
 import {
   DIFFICULTIES,
   DIFFICULTY_LIST,
+  PAWN_COLOR_OPTIONS,
   PLAYER_PRESETS,
 } from '../data/categories';
 import { ConnectionStatus } from '../hooks/useOnlineRoom';
@@ -24,7 +23,7 @@ import { TokenIcon } from './TokenIcon';
 export interface PlayerDraft {
   name: string;
   difficulty: DifficultyId;
-  isBot: boolean;
+  colorHex: string;
 }
 
 interface SetupPanelProps {
@@ -43,6 +42,8 @@ interface SetupPanelProps {
   // Multiplayer em Rede
   onlineName: string;
   onOnlineNameChange: (name: string) => void;
+  onlineColor: string;
+  onOnlineColorChange: (colorHex: string) => void;
   joinCode: string;
   onJoinCodeChange: (code: string) => void;
   onlineRoom: OnlineRoomState | null;
@@ -53,9 +54,45 @@ interface SetupPanelProps {
   onJoinOnlineRoom: () => void;
   onLeaveOnlineRoom: () => void;
   onOnlineSetDifficulty: (diff: DifficultyId) => void;
-  onOnlineAddBot: () => void;
+  onOnlineSetColor: (colorHex: string) => void;
   onOnlineRemovePlayer: (playerId: string) => void;
   onOnlineStartMatch: () => void;
+}
+
+function PawnColorPicker({
+  selectedHex,
+  onSelect,
+  playerLabel,
+}: {
+  selectedHex: string;
+  onSelect: (hex: string) => void;
+  playerLabel: string;
+}) {
+  return (
+    <div className="flex items-center gap-1.5 flex-wrap">
+      {PAWN_COLOR_OPTIONS.map((color) => {
+        const isActive = selectedHex.toUpperCase() === color.hex.toUpperCase();
+        return (
+          <button
+            key={color.hex}
+            type="button"
+            onClick={() => onSelect(color.hex)}
+            title={color.name}
+            aria-label={`Cor ${color.name} para ${playerLabel}`}
+            aria-pressed={isActive}
+            className={`w-5 h-5 rounded-full border transition-transform shrink-0 flex items-center justify-center ${
+              isActive
+                ? 'border-[#0F172A] ring-2 ring-[#2563EB] ring-offset-1 scale-110'
+                : 'border-black/25 hover:scale-105'
+            }`}
+            style={{ backgroundColor: color.hex }}
+          >
+            {isActive && <Check className="w-3 h-3 text-white drop-shadow-xs" aria-hidden="true" />}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 export function SetupPanel({
@@ -73,6 +110,8 @@ export function SetupPanel({
   onStartGame,
   onlineName,
   onOnlineNameChange,
+  onlineColor,
+  onOnlineColorChange,
   joinCode,
   onJoinCodeChange,
   onlineRoom,
@@ -83,7 +122,7 @@ export function SetupPanel({
   onJoinOnlineRoom,
   onLeaveOnlineRoom,
   onOnlineSetDifficulty,
-  onOnlineAddBot,
+  onOnlineSetColor,
   onOnlineRemovePlayer,
   onOnlineStartMatch,
 }: SetupPanelProps) {
@@ -183,19 +222,34 @@ export function SetupPanel({
 
             {!onlineRoom ? (
               <>
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <label htmlFor="online-player-name" className="block text-xs font-semibold text-[#334155]">
-                    Seu nome na corrida
+                    Seu nome e cor do pino
                   </label>
-                  <input
-                    id="online-player-name"
-                    type="text"
-                    maxLength={20}
-                    value={onlineName}
-                    onChange={(e) => onOnlineNameChange(e.target.value)}
-                    placeholder="Seu nome"
-                    className="w-full px-3 py-2 text-sm bg-white border border-[#CBD5E1] rounded-xl text-[#1E293B] focus:outline-none focus:border-[#2563EB]"
-                  />
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center border-2 border-[#1E293B]"
+                      style={{ backgroundColor: onlineColor }}
+                    >
+                      <TokenIcon shape="crown" className="w-5 h-5" />
+                    </span>
+                    <input
+                      id="online-player-name"
+                      type="text"
+                      maxLength={20}
+                      value={onlineName}
+                      onChange={(e) => onOnlineNameChange(e.target.value)}
+                      placeholder="Seu nome"
+                      className="flex-1 min-w-0 px-3 py-2 text-sm bg-white border border-[#CBD5E1] rounded-xl text-[#1E293B] focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                  <div className="pl-10">
+                    <PawnColorPicker
+                      selectedHex={onlineColor}
+                      onSelect={onOnlineColorChange}
+                      playerLabel="seu pino"
+                    />
+                  </div>
                 </div>
 
                 {/* Criar nova sala em rede */}
@@ -335,16 +389,6 @@ export function SetupPanel({
                     <span className="text-xs font-semibold text-[#334155]">
                       Participantes ({onlineRoom.players.length}/6)
                     </span>
-                    {isHost && onlineRoom.players.length < 6 && (
-                      <button
-                        type="button"
-                        onClick={onOnlineAddBot}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] hover:underline whitespace-nowrap shrink-0"
-                      >
-                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Adicionar IA</span>
-                      </button>
-                    )}
                   </div>
 
                   <div className="space-y-2">
@@ -354,40 +398,52 @@ export function SetupPanel({
                       return (
                         <div
                           key={p.id}
-                          className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-2"
+                          className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2"
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span
-                              className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center border-2 border-[#1E293B]"
-                              style={{ backgroundColor: p.colorHex }}
-                            >
-                              <TokenIcon shape={p.tokenShape} isBot={p.isBot} className="w-5 h-5" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold text-[#1E293B] truncate">
-                                {p.name}
-                              </p>
-                              <p className="text-[11px] text-[#64748B]">
-                                {p.isBot ? 'IA' : p.connected ? 'Conectado' : 'Reconectando...'}
-                                {isSelf ? ' · Você' : ''}
-                                {isPlayerHost ? ' · Anfitrião' : ''}
-                              </p>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center border-2 border-[#1E293B]"
+                                style={{ backgroundColor: p.colorHex }}
+                              >
+                                <TokenIcon shape={p.tokenShape} className="w-5 h-5" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold text-[#1E293B] truncate">
+                                  {p.name}
+                                </p>
+                                <p className="text-[11px] text-[#64748B]">
+                                  {p.connected ? 'Conectado' : 'Reconectando...'}
+                                  {isSelf ? ' · Você' : ''}
+                                  {isPlayerHost ? ' · Anfitrião' : ''}
+                                </p>
+                              </div>
                             </div>
+
+                            {isHost && !isPlayerHost && (
+                              <button
+                                type="button"
+                                onClick={() => onOnlineRemovePlayer(p.id)}
+                                aria-label={`Remover ${p.name}`}
+                                className="p-1.5 rounded-lg text-[#64748B] hover:text-[#DC2626] hover:bg-[#FEE2E2] transition-colors shrink-0"
+                              >
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
+                              </button>
+                            )}
                           </div>
 
-                          {isHost && !isPlayerHost && (
-                            <button
-                              type="button"
-                              onClick={() => onOnlineRemovePlayer(p.id)}
-                              aria-label={`Remover ${p.name}`}
-                              className="p-1.5 rounded-lg text-[#64748B] hover:text-[#DC2626] hover:bg-[#FEE2E2] transition-colors shrink-0"
-                            >
-                              {p.isBot ? (
-                                <Bot className="w-4 h-4" aria-hidden="true" />
-                              ) : (
-                                <Trash2 className="w-4 h-4" aria-hidden="true" />
-                              )}
-                            </button>
+                          {isSelf && (
+                            <div className="pl-10 flex items-center justify-between gap-2 flex-wrap">
+                              <span className="text-[11px] text-[#64748B]">Cor do pino:</span>
+                              <PawnColorPicker
+                                selectedHex={p.colorHex}
+                                onSelect={(hex) => {
+                                  onOnlineColorChange(hex);
+                                  onOnlineSetColor(hex);
+                                }}
+                                playerLabel={p.name}
+                              />
+                            </div>
                           )}
                         </div>
                       );
@@ -406,7 +462,7 @@ export function SetupPanel({
                       <Play className="w-4 h-4 fill-current" aria-hidden="true" />
                       <span>
                         {onlineRoom.players.length < 2
-                          ? 'Aguardando 2º jogador ou IA'
+                          ? 'Aguardando 2º jogador'
                           : 'Iniciar Corrida em Rede'}
                       </span>
                     </button>
@@ -460,7 +516,7 @@ export function SetupPanel({
             {(!individualDifficulty || mode === 'solo') && (
               <div className="space-y-2">
                 <label className="block text-xs font-semibold text-[#334155]">
-                  Nível de dificuldade (perguntas e IA)
+                  Nível de dificuldade das perguntas
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {DIFFICULTY_LIST.map((diff) => (
@@ -507,28 +563,23 @@ export function SetupPanel({
             {/* Player Slots */}
             <div className="space-y-2.5">
               <label className="block text-xs font-semibold text-[#334155]">
-                {mode === 'solo' ? 'Seu nome e personagem' : 'Nomes e tipo de participante'}
+                {mode === 'solo' ? 'Seu nome e cor do pino' : 'Nomes e cores dos pinos'}
               </label>
               {Array.from({ length: visibleCount }).map((_, idx) => {
                 const preset = PLAYER_PRESETS[idx];
                 const draft = playerDrafts[idx];
-                const canToggleBot = mode === 'multi' && idx > 0;
 
                 return (
                   <div
                     key={idx}
-                    className="p-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2"
+                    className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2"
                   >
                     <div className="flex items-center gap-2">
                       <span
                         className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center border-2 border-[#1E293B] shadow-xs"
-                        style={{ backgroundColor: preset.colorHex }}
+                        style={{ backgroundColor: draft.colorHex }}
                       >
-                        <TokenIcon
-                          shape={preset.tokenShape}
-                          isBot={draft.isBot && canToggleBot}
-                          className="w-5 h-5"
-                        />
+                        <TokenIcon shape={preset.tokenShape} className="w-5 h-5" />
                       </span>
 
                       <input
@@ -536,56 +587,24 @@ export function SetupPanel({
                         maxLength={20}
                         value={draft.name}
                         onChange={(e) => onUpdatePlayerDraft(idx, { name: e.target.value })}
-                        placeholder={draft.isBot ? preset.botDefaultName : preset.defaultName}
+                        placeholder={preset.defaultName}
                         aria-label={`Nome do participante ${idx + 1}`}
                         className="flex-1 min-w-0 px-2.5 py-1.5 text-sm bg-white border border-[#CBD5E1] rounded-lg text-[#1E293B] focus:outline-none focus:border-[#2563EB]"
                       />
+                    </div>
 
-                      {canToggleBot && (
-                        <div className="flex items-center p-0.5 bg-[#E2E8F0] rounded-lg shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const wasBotDefault = draft.name === preset.botDefaultName;
-                              onUpdatePlayerDraft(idx, {
-                                isBot: false,
-                                name: wasBotDefault ? preset.defaultName : draft.name,
-                              });
-                            }}
-                            className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap ${
-                              !draft.isBot
-                                ? 'bg-white text-[#1E293B] shadow-xs'
-                                : 'text-[#475569] hover:text-[#1E293B]'
-                            }`}
-                          >
-                            Pessoa
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const wasHumanDefault = draft.name === preset.defaultName;
-                              onUpdatePlayerDraft(idx, {
-                                isBot: true,
-                                name: wasHumanDefault ? preset.botDefaultName : draft.name,
-                              });
-                            }}
-                            className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap ${
-                              draft.isBot
-                                ? 'bg-[#2563EB] text-white shadow-xs'
-                                : 'text-[#475569] hover:text-[#1E293B]'
-                            }`}
-                          >
-                            IA
-                          </button>
-                        </div>
-                      )}
+                    <div className="pl-10 flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[11px] text-[#64748B]">Cor do pino:</span>
+                      <PawnColorPicker
+                        selectedHex={draft.colorHex}
+                        onSelect={(hex) => onUpdatePlayerDraft(idx, { colorHex: hex })}
+                        playerLabel={draft.name.trim() || preset.defaultName}
+                      />
                     </div>
 
                     {individualDifficulty && mode === 'multi' && (
                       <div className="flex items-center justify-between gap-2 pl-10">
-                        <span className="text-[11px] text-[#64748B]">
-                          {draft.isBot ? 'Nível da IA:' : 'Nível:'}
-                        </span>
+                        <span className="text-[11px] text-[#64748B]">Nível:</span>
                         <select
                           value={draft.difficulty}
                           onChange={(e) =>

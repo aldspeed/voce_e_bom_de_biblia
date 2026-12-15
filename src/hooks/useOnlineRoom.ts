@@ -147,20 +147,21 @@ export function useOnlineRoom() {
   );
 
   const createRoom = useCallback(
-    (playerName: string, difficulty: DifficultyId) => {
+    (playerName: string, difficulty: DifficultyId, colorHex?: string) => {
       setError(null);
       playerNameRef.current = playerName.trim() || 'Jogador 1';
       sendMessage({
         type: 'room:create',
         playerName: playerNameRef.current,
         difficulty,
+        colorHex,
       });
     },
     [sendMessage]
   );
 
   const joinRoom = useCallback(
-    (roomCode: string, playerName: string) => {
+    (roomCode: string, playerName: string, colorHex?: string) => {
       const cleanCode = roomCode.trim().toUpperCase();
       if (cleanCode.length < 4) {
         setError('Informe o código de 5 letras/números da sala.');
@@ -172,6 +173,7 @@ export function useOnlineRoom() {
         type: 'room:join',
         roomCode: cleanCode,
         playerName: playerNameRef.current,
+        colorHex,
       });
     },
     [sendMessage]
@@ -196,7 +198,10 @@ export function useOnlineRoom() {
     [sendMessage]
   );
 
-  const addBot = useCallback(() => sendMessage({ type: 'room:add_bot' }), [sendMessage]);
+  const setColor = useCallback(
+    (colorHex: string) => sendMessage({ type: 'room:set_color', colorHex }),
+    [sendMessage]
+  );
 
   const removePlayer = useCallback(
     (playerId: string) => sendMessage({ type: 'room:remove_player', playerId }),
@@ -234,7 +239,7 @@ export function useOnlineRoom() {
     joinRoom,
     leaveRoom,
     setDifficulty,
-    addBot,
+    setColor,
     removePlayer,
     startMatch,
     rollDice,

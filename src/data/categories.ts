@@ -137,6 +137,17 @@ export const PLAYER_PRESETS: Array<{
   { defaultName: 'Jogador 6', botDefaultName: 'IA Estevão', colorHex: '#0F766E', tokenShape: 'compass' },
 ];
 
+export const PAWN_COLOR_OPTIONS: Array<{ name: string; hex: string }> = [
+  { name: 'Azul', hex: '#1D4ED8' },
+  { name: 'Âmbar', hex: '#B45309' },
+  { name: 'Verde', hex: '#047857' },
+  { name: 'Vermelho', hex: '#BE123C' },
+  { name: 'Roxo', hex: '#7C3AED' },
+  { name: 'Turquesa', hex: '#0F766E' },
+  { name: 'Rosa', hex: '#DB2777' },
+  { name: 'Grafite', hex: '#334155' },
+];
+
 export const TOTAL_BEADS = 72;
 export const FINISH_INDEX = 73;
 

@@ -6,6 +6,7 @@ import express from 'express';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
   FINISH_INDEX,
+  PAWN_COLOR_OPTIONS,
   PLAYER_PRESETS,
   STANDARD_CATEGORIES,
   TOTAL_BEADS,
@@ -78,6 +79,16 @@ function sanitizeName(raw: unknown, fallback: string): string {
   if (typeof raw !== 'string') return fallback;
   const trimmed = raw.trim().slice(0, 20);
   return trimmed || fallback;
+}
+
+const ALLOWED_COLOR_MAP = new Map<string, string>(
+  PAWN_COLOR_OPTIONS.map((c) => [c.hex.toUpperCase(), c.hex])
+);
+
+function sanitizeColorHex(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  const normalized = raw.trim().toUpperCase();
+  return ALLOWED_COLOR_MAP.get(normalized) ?? fallback;
 }
 
 function clearRoomTimers(room: ServerRoom): void {
@@ -570,7 +581,7 @@ function resetPlayersForNewMatch(room: ServerRoom): void {
   room.usedSurpriseIds.clear();
   room.players.forEach((p, idx) => {
     const preset = PLAYER_PRESETS[idx % PLAYER_PRESETS.length];
-    p.colorHex = preset.colorHex;
+    p.colorHex = sanitizeColorHex(p.colorHex, preset.colorHex);
     p.tokenShape = preset.tokenShape;
     p.difficulty = room.difficulty;
     p.position = 0;
@@ -603,7 +614,7 @@ function reassignPlayerPresets(room: ServerRoom): void {
   room.players.forEach((p, idx) => {
     const preset = PLAYER_PRESETS[idx % PLAYER_PRESETS.length];
     p.id = `net-${idx}`;
-    p.colorHex = preset.colorHex;
+    p.colorHex = sanitizeColorHex(p.colorHex, preset.colorHex);
     p.tokenShape = preset.tokenShape;
   });
 }
@@ -707,6 +718,7 @@ async function startServer(): Promise<void> {
         const code = generateRoomCode();
         const preset = PLAYER_PRESETS[0];
         const hostName = sanitizeName(msg.playerName, preset.defaultName);
+        const hostColor = sanitizeColorHex(msg.colorHex, preset.colorHex);
 
         const room: ServerRoom = {
           code,
@@ -721,7 +733,7 @@ async function startServer(): Promise<void> {
               isBot: false,
               connected: true,
               difficulty,
-              colorHex: preset.colorHex,
+              colorHex: hostColor,
               tokenShape: preset.tokenShape,
               position: 0,
               correctAnswers: 0,
@@ -777,6 +789,9 @@ async function startServer(): Promise<void> {
           if (typeof msg.playerName === 'string' && msg.playerName.trim() && room.gameState === 'LOBBY') {
             existing.name = sanitizeName(msg.playerName, existing.name);
           }
+          if (typeof msg.colorHex === 'string' && room.gameState === 'LOBBY') {
+            existing.colorHex = sanitizeColorHex(msg.colorHex, existing.colorHex);
+          }
           room.sockets.set(clientId, ws);
           ws.roomCode = room.code;
           broadcastRoom(room);
@@ -802,6 +817,11 @@ async function startServer(): Promise<void> {
         const seatIdx = room.players.length;
         const preset = PLAYER_PRESETS[seatIdx % PLAYER_PRESETS.length];
         const joinedName = sanitizeName(msg.playerName, preset.defaultName);
+        const usedColors = new Set(room.players.map((p) => p.colorHex.toUpperCase()));
+        const fallbackColor =
+          PAWN_COLOR_OPTIONS.find((c) => !usedColors.has(c.hex.toUpperCase()))?.hex ??
+          preset.colorHex;
+        const joinedColor = sanitizeColorHex(msg.colorHex, fallbackColor);
 
         room.players.push({
           id: `net-${seatIdx}`,
@@ -810,7 +830,7 @@ async function startServer(): Promise<void> {
           isBot: false,
           connected: true,
           difficulty: room.difficulty,
-          colorHex: preset.colorHex,
+          colorHex: joinedColor,
           tokenShape: preset.tokenShape,
           position: 0,
           correctAnswers: 0,
@@ -878,6 +898,15 @@ async function startServer(): Promise<void> {
           });
           broadcastRoom(room);
         }
+        return;
+      }
+
+      if (type === 'room:set_color') {
+        if (room.gameState !== 'LOBBY') return;
+        const player = room.players.find((p) => p.clientId === clientId && !p.isBot);
+        if (!player) return;
+        player.colorHex = sanitizeColorHex(msg.colorHex, player.colorHex);
+        broadcastRoom(room);
         return;
       }
 

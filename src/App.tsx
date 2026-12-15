@@ -4,6 +4,7 @@ import {
   BookOpen,
   Pause,
   RotateCcw,
+  RotateCw,
   Sparkles,
   Users,
   Volume2,
@@ -47,10 +48,10 @@ import { enterLandscapeFullscreen, isNativeFullscreen } from './utils/fullscreen
 import { soundFX } from './utils/sound';
 import { loadMatchHistory, saveMatchRecord } from './utils/storage';
 
-const INITIAL_DRAFTS: PlayerDraft[] = PLAYER_PRESETS.map((p, idx) => ({
-  name: idx === 1 ? p.botDefaultName : p.defaultName,
+const INITIAL_DRAFTS: PlayerDraft[] = PLAYER_PRESETS.map((p) => ({
+  name: p.defaultName,
   difficulty: 'discipulos',
-  isBot: idx === 1,
+  colorHex: p.colorHex,
 }));
 
 function getInitialSalaCode(): string {
@@ -88,6 +89,7 @@ export default function App() {
   const [individualDifficulty, setIndividualDifficulty] = useState<boolean>(false);
   const [playerDrafts, setPlayerDrafts] = useState<PlayerDraft[]>(INITIAL_DRAFTS);
   const [onlineName, setOnlineName] = useState<string>('Jogador 1');
+  const [onlineColor, setOnlineColor] = useState<string>(PLAYER_PRESETS[0].colorHex);
   const [joinCode, setJoinCode] = useState<string>(initialSala);
 
   // UI controls & visual feedback
@@ -97,6 +99,9 @@ export default function App() {
   const [history, setHistory] = useState<MatchRecord[]>(() => loadMatchHistory());
   const [reaction, setReaction] = useState<ReactionState | null>(null);
   const [isShaking, setIsShaking] = useState<boolean>(false);
+  const [isPortraitBlocked, setIsPortraitBlocked] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerHeight > window.innerWidth : false
+  );
 
   // Active match state
   const [players, setPlayers] = useState<Player[]>([]);
@@ -143,15 +148,24 @@ export default function App() {
   useEffect(() => {
     void enterLandscapeFullscreen();
 
+    const syncOrientation = () => {
+      setIsPortraitBlocked(window.innerHeight > window.innerWidth);
+    };
+    syncOrientation();
+
     const ensureFullscreenOnGesture = () => {
       if (!isNativeFullscreen()) {
         void enterLandscapeFullscreen();
       }
     };
 
+    window.addEventListener('resize', syncOrientation);
+    window.addEventListener('orientationchange', syncOrientation);
     window.addEventListener('click', ensureFullscreenOnGesture, { once: true, capture: true });
     window.addEventListener('keydown', ensureFullscreenOnGesture, { once: true, capture: true });
     return () => {
+      window.removeEventListener('resize', syncOrientation);
+      window.removeEventListener('orientationchange', syncOrientation);
       window.removeEventListener('click', ensureFullscreenOnGesture, { capture: true });
       window.removeEventListener('keydown', ensureFullscreenOnGesture, { capture: true });
     };
@@ -196,13 +210,14 @@ export default function App() {
 
     if (mode === 'solo') {
       const preset = PLAYER_PRESETS[0];
+      const draft = playerDrafts[0];
       return [
         {
           id: 'p-0',
-          name: playerDrafts[0].name.trim() || preset.defaultName,
+          name: draft.name.trim() || preset.defaultName,
           isBot: false,
           difficulty: globalDifficulty,
-          colorHex: preset.colorHex,
+          colorHex: draft.colorHex || preset.colorHex,
           tokenShape: preset.tokenShape,
           position: 0,
           correctAnswers: 0,
@@ -218,16 +233,14 @@ export default function App() {
     return Array.from({ length: playerCount }).map((_, idx) => {
       const preset = PLAYER_PRESETS[idx];
       const draft = playerDrafts[idx];
-      const isBot = idx > 0 && draft.isBot;
-      const fallbackName = isBot ? preset.botDefaultName : preset.defaultName;
 
       return {
         id: `p-${idx}`,
-        name: draft.name.trim() || fallbackName,
-        isBot,
+        name: draft.name.trim() || preset.defaultName,
+        isBot: false,
         difficulty: resolveDiff(draft.difficulty),
-        colorHex: preset.colorHex,
-        tokenShape: isBot ? 'compass' : preset.tokenShape,
+        colorHex: draft.colorHex || preset.colorHex,
+        tokenShape: preset.tokenShape,
         position: 0,
         correctAnswers: 0,
         totalAnswers: 0,
@@ -763,66 +776,6 @@ export default function App() {
     });
   }, [activePlayerIndex, advanceTurnWithSkipCheck, players, scheduleTimer, specialModal, turnPhase]);
 
-  // Automação completa da vez dos jogadores gerenciados por IA
-  useEffect(() => {
-    if (gameState !== 'PLAYING') return;
-    const currentPlayer = players[activePlayerIndex];
-    if (!currentPlayer || !currentPlayer.isBot) return;
-
-    if (turnPhase === 'READY_TO_ROLL') {
-      const id = scheduleTimer(() => {
-        handleRollDice();
-      }, 750);
-      return () => window.clearTimeout(id);
-    }
-
-    if (turnPhase === 'ANSWERING' && activeQuestion && selectedOption === null) {
-      const id = scheduleTimer(() => {
-        const botAccuracy =
-          currentPlayer.difficulty === 'criancas'
-            ? 0.55
-            : currentPlayer.difficulty === 'discipulos'
-            ? 0.72
-            : 0.86;
-        const willHit = Math.random() < botAccuracy;
-        let chosen: number = activeQuestion.correctIndex;
-        if (!willHit) {
-          const wrongs = [0, 1, 2, 3].filter((i) => i !== activeQuestion.correctIndex);
-          chosen = wrongs[Math.floor(Math.random() * wrongs.length)];
-        }
-        handleSelectOption(chosen);
-      }, 1150);
-      return () => window.clearTimeout(id);
-    }
-
-    if (turnPhase === 'FEEDBACK') {
-      const id = scheduleTimer(() => {
-        handleContinueAfterAnswer();
-      }, 1550);
-      return () => window.clearTimeout(id);
-    }
-
-    if (turnPhase === 'SPECIAL_EVENT' && specialModal) {
-      const id = scheduleTimer(() => {
-        handleConfirmSpecialSpace();
-      }, 1650);
-      return () => window.clearTimeout(id);
-    }
-  }, [
-    activePlayerIndex,
-    activeQuestion,
-    gameState,
-    handleConfirmSpecialSpace,
-    handleContinueAfterAnswer,
-    handleRollDice,
-    handleSelectOption,
-    players,
-    scheduleTimer,
-    selectedOption,
-    specialModal,
-    turnPhase,
-  ]);
-
   const isOnlineMatch = mode === 'online' && Boolean(online.room);
   const onlineRoom = online.room;
   const isOnlineHost = Boolean(onlineRoom && onlineRoom.hostClientId === online.clientId);
@@ -1053,8 +1006,8 @@ export default function App() {
                     type="button"
                     onClick={() =>
                       joinCode.trim().length >= 4
-                        ? online.joinRoom(joinCode, onlineName)
-                        : online.createRoom(onlineName, globalDifficulty)
+                        ? online.joinRoom(joinCode, onlineName, onlineColor)
+                        : online.createRoom(onlineName, globalDifficulty, onlineColor)
                     }
                     className="px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors shadow-xs whitespace-nowrap shrink-0"
                   >
@@ -1096,10 +1049,10 @@ export default function App() {
       <main className="flex-1 flex flex-col">
         {effectiveGameState === 'TITLE_MENU' && (
           <div className="w-full max-w-[1920px] mx-auto px-2.5 sm:px-5 py-2 sm:py-3 flex-1 flex flex-col">
-            <div className="grid grid-cols-1 md:grid-cols-12 landscape:grid-cols-12 gap-3 sm:gap-4 items-start flex-1">
+            <div className="grid grid-cols-12 gap-3 sm:gap-4 items-start flex-1">
               {/* Left/Center Dominant Anchor: Illustrated Board Preview + Legend */}
-              <div className="md:col-span-8 xl:col-span-9 landscape:col-span-8 xl:landscape:col-span-9 space-y-2 sm:space-y-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 px-1 max-md:landscape:hidden">
+              <div className="col-span-8 xl:col-span-9 space-y-2 sm:space-y-3">
+                <div className="hidden lg:flex flex-wrap items-baseline justify-between gap-2 px-1">
                   <h1 className="text-lg sm:text-2xl font-bold text-[#1E293B] tracking-tight">
                     Do Início ao Céu pelas Escrituras
                   </h1>
@@ -1127,7 +1080,7 @@ export default function App() {
 
                 {/* Compact Legend Bar (7 Categories + Black & White Spaces) */}
                 <div className="bg-white border-2 border-[#D9E2EC] rounded-2xl px-3 py-2">
-                  <div className="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-9 gap-2">
+                  <div className="grid grid-cols-5 xl:grid-cols-9 gap-2">
                     {CATEGORY_LIST.map((cat) => (
                       <div key={cat.id} className="flex items-center gap-1.5 min-w-0">
                         <span
@@ -1165,7 +1118,7 @@ export default function App() {
               </div>
 
               {/* Right Column: Setup Panel */}
-              <div className="md:col-span-4 xl:col-span-3 landscape:col-span-4 xl:landscape:col-span-3 space-y-3 md:max-h-[calc(100dvh-64px)] landscape:max-h-[calc(100dvh-58px)] md:overflow-y-auto landscape:overflow-y-auto pr-0.5">
+              <div className="col-span-4 xl:col-span-3 space-y-3 max-h-[calc(100dvh-58px)] overflow-y-auto pr-0.5">
                 <SetupPanel
                   mode={mode}
                   onModeChange={handleModeChange}
@@ -1181,6 +1134,8 @@ export default function App() {
                   onStartGame={startNewGame}
                   onlineName={onlineName}
                   onOnlineNameChange={setOnlineName}
+                  onlineColor={onlineColor}
+                  onOnlineColorChange={setOnlineColor}
                   joinCode={joinCode}
                   onJoinCodeChange={(code) => {
                     setJoinCode(code);
@@ -1190,11 +1145,15 @@ export default function App() {
                   onlineClientId={online.clientId}
                   onlineStatus={online.status}
                   onlineError={online.error}
-                  onCreateOnlineRoom={() => online.createRoom(onlineName, globalDifficulty)}
-                  onJoinOnlineRoom={() => online.joinRoom(joinCode, onlineName)}
+                  onCreateOnlineRoom={() =>
+                    online.createRoom(onlineName, globalDifficulty, onlineColor)
+                  }
+                  onJoinOnlineRoom={() =>
+                    online.joinRoom(joinCode, onlineName, onlineColor)
+                  }
                   onLeaveOnlineRoom={online.leaveRoom}
                   onOnlineSetDifficulty={online.setDifficulty}
-                  onOnlineAddBot={online.addBot}
+                  onOnlineSetColor={online.setColor}
                   onOnlineRemovePlayer={online.removePlayer}
                   onOnlineStartMatch={handleStartOnlineMatch}
                 />
@@ -1425,6 +1384,32 @@ export default function App() {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+      {isPortraitBlocked && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0F172A] text-white flex items-center justify-center p-6 text-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Modo horizontal obrigatório"
+        >
+          <div className="max-w-sm space-y-4">
+            <div className="w-16 h-16 rounded-2xl bg-[#1E293B] border border-[#334155] mx-auto flex items-center justify-center">
+              <RotateCw className="w-8 h-8 text-[#60A5FA]" aria-hidden="true" />
+            </div>
+            <h2 className="text-xl font-bold">Modo Horizontal Obrigatório</h2>
+            <p className="text-sm text-[#CBD5E1] leading-relaxed">
+              Este jogo funciona somente com a tela deitada (horizontal). Gire o aparelho para continuar.
+            </p>
+            <button
+              type="button"
+              onClick={() => void enterLandscapeFullscreen()}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors"
+            >
+              <RotateCw className="w-4 h-4" aria-hidden="true" />
+              <span>Ativar Tela Horizontal</span>
+            </button>
           </div>
         </div>
       )}
