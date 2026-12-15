@@ -421,8 +421,8 @@ export function RaceBoard({
     <div
       className={
         fullScreenMode
-          ? 'relative w-full h-full flex items-center justify-center p-1 sm:p-2 overflow-hidden bg-[#C7A77B]'
-          : 'relative rounded-2xl sm:rounded-3xl p-1.5 sm:p-2.5 shadow-md overflow-hidden bg-[#C7A77B] border-2 border-[#AD8B5C]'
+          ? 'relative w-full h-full flex items-center justify-center p-0 overflow-hidden bg-[#C7A77B]'
+          : 'relative rounded-2xl sm:rounded-3xl p-1 sm:p-1.5 shadow-md overflow-hidden bg-[#C7A77B] border-2 border-[#AD8B5C]'
       }
     >
       {woodLoaded && (
@@ -441,11 +441,11 @@ export function RaceBoard({
         className={
           fullScreenMode
             ? 'relative z-10 w-full h-full flex items-center justify-center'
-            : 'relative z-10 rounded-xl sm:rounded-2xl bg-[#FAF9F2] border-2 border-[#E2DAC8] shadow-inner overflow-hidden p-1.5 sm:p-2.5'
+            : 'relative z-10 rounded-xl sm:rounded-2xl bg-[#FAF9F2] border-2 border-[#E2DAC8] shadow-inner overflow-hidden p-1 sm:p-1.5'
         }
       >
         {!fullScreenMode && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-[#D8D1C0]/85">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1 mb-1 border-b border-[#D8D1C0]/85">
             <p className="text-[11px] sm:text-xs font-medium text-[#334155]">
               Caminho com {TOTAL_BEADS} casinhas coloridas · Clique no dado 3D ou no pino para jogar
             </p>
@@ -464,8 +464,8 @@ export function RaceBoard({
         <div
           className={
             fullScreenMode
-              ? 'relative aspect-[1200/896] w-[min(100cqw,calc(100cqh*1200/896))] rounded-xl sm:rounded-2xl bg-[#FAF9F2] border-2 border-[#E2DAC8] shadow-xl overflow-hidden'
-              : 'relative mx-auto aspect-[1200/896] w-[min(100%,calc((100dvh-185px)*1200/896))] landscape:w-[min(100%,calc((100dvh-152px)*1200/896))] max-md:landscape:w-[min(100%,calc((100dvh-108px)*1200/896))]'
+              ? 'relative aspect-[1172/872] w-[min(100cqw,calc(100cqh*1172/872))] rounded-md sm:rounded-xl bg-[#FAF9F2] border border-[#E2DAC8] shadow-xl overflow-hidden'
+              : 'relative mx-auto aspect-[1172/872] w-[min(100%,calc((100dvh-155px)*1172/872))] landscape:w-[min(100%,calc((100dvh-120px)*1172/872))] max-md:landscape:w-[min(100%,calc((100dvh-86px)*1172/872))]'
           }
         >
           {isPlaying && activePlayer && (
@@ -509,8 +509,8 @@ export function RaceBoard({
           )}
 
           <svg
-            viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-            className="w-full h-full block rounded-xl overflow-hidden select-none"
+            viewBox="14 12 1172 872"
+            className="w-full h-full block rounded-md sm:rounded-xl overflow-hidden select-none"
             role="img"
             aria-label={`Tabuleiro cartoon ilustrado com ${TOTAL_BEADS} casinhas coloridas, pinos 3D e dado lançado sobre o mapa`}
           >

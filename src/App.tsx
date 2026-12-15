@@ -938,7 +938,11 @@ export default function App() {
     >
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
       <header className="sticky top-0 z-30 bg-[#FFFDF8]/95 backdrop-blur-sm border-b border-[#E2DAC8]">
-        <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 h-11 flex items-center justify-between gap-4 sm:gap-8">
+        <div
+          className={`w-full max-w-[1920px] mx-auto px-3 sm:px-5 flex items-center justify-between gap-4 sm:gap-8 ${
+            effectiveGameState === 'PLAYING' ? 'h-9' : 'h-11'
+          }`}
+        >
           <button
             type="button"
             onClick={() => {
