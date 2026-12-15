@@ -2,11 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import {
   BookOpen,
-  Maximize2,
-  Minimize2,
   Pause,
   RotateCcw,
-  RotateCw,
   Sparkles,
   Volume2,
   VolumeX,
@@ -24,7 +21,6 @@ import {
 } from './data/categories';
 import { drawQuestion } from './data/questions';
 import { drawSurpriseCard } from './data/surpriseCards';
-import { DiceControl } from './components/DiceControl';
 import { QuestionModal } from './components/QuestionModal';
 import { RaceBoard } from './components/RaceBoard';
 import { ReactionOverlay } from './components/ReactionOverlay';
@@ -45,12 +41,7 @@ import {
   SurpriseCard,
   TurnPhase,
 } from './types/game';
-import {
-  enterLandscapeFullscreen,
-  exitLandscapeFullscreen,
-  isNativeFullscreen,
-  tryLockLandscapeOrientation,
-} from './utils/fullscreen';
+import { enterLandscapeFullscreen, isNativeFullscreen } from './utils/fullscreen';
 import { soundFX } from './utils/sound';
 import { loadMatchHistory, saveMatchRecord } from './utils/storage';
 
@@ -100,9 +91,6 @@ export default function App() {
   // UI controls & visual feedback
   const [showRules, setShowRules] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
-  const [isFullscreenActive, setIsFullscreenActive] = useState<boolean>(() => isNativeFullscreen());
-  const [isMobilePortrait, setIsMobilePortrait] = useState<boolean>(false);
-  const [dismissedPortraitNotice, setDismissedPortraitNotice] = useState<boolean>(false);
   const [history, setHistory] = useState<MatchRecord[]>(() => loadMatchHistory());
   const [reaction, setReaction] = useState<ReactionState | null>(null);
   const [isShaking, setIsShaking] = useState<boolean>(false);
@@ -150,32 +138,19 @@ export default function App() {
   }, [clearScheduledTimers]);
 
   useEffect(() => {
-    void tryLockLandscapeOrientation();
+    void enterLandscapeFullscreen();
 
-    const syncFullscreen = () => {
-      setIsFullscreenActive(isNativeFullscreen());
-    };
-
-    const syncOrientation = () => {
-      const portrait = window.innerHeight > window.innerWidth && window.innerWidth <= 900;
-      setIsMobilePortrait(portrait);
-      if (!portrait) {
-        setDismissedPortraitNotice(false);
+    const ensureFullscreenOnGesture = () => {
+      if (!isNativeFullscreen()) {
+        void enterLandscapeFullscreen();
       }
     };
 
-    syncFullscreen();
-    syncOrientation();
-
-    document.addEventListener('fullscreenchange', syncFullscreen);
-    document.addEventListener('webkitfullscreenchange', syncFullscreen);
-    window.addEventListener('resize', syncOrientation);
-    window.addEventListener('orientationchange', syncOrientation);
+    window.addEventListener('click', ensureFullscreenOnGesture, { once: true, capture: true });
+    window.addEventListener('keydown', ensureFullscreenOnGesture, { once: true, capture: true });
     return () => {
-      document.removeEventListener('fullscreenchange', syncFullscreen);
-      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
-      window.removeEventListener('resize', syncOrientation);
-      window.removeEventListener('orientationchange', syncOrientation);
+      window.removeEventListener('click', ensureFullscreenOnGesture, { capture: true });
+      window.removeEventListener('keydown', ensureFullscreenOnGesture, { capture: true });
     };
   }, []);
 
@@ -184,16 +159,6 @@ export default function App() {
     soundFX.enabled = next;
     setSoundEnabled(next);
   };
-
-  const handleToggleFullscreen = useCallback(async () => {
-    if (isNativeFullscreen()) {
-      await exitLandscapeFullscreen();
-      setIsFullscreenActive(false);
-    } else {
-      await enterLandscapeFullscreen();
-      setIsFullscreenActive(isNativeFullscreen());
-    }
-  }, []);
 
   const triggerReaction = useCallback(
     (type: 'correct' | 'wrong', label: string) => {
@@ -1041,20 +1006,6 @@ export default function App() {
               )}
               <span className="hidden sm:inline">{soundEnabled ? 'Som ativo' : 'Sem som'}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => void handleToggleFullscreen()}
-              className="inline-flex items-center gap-1.5 hover:text-[#2563EB] transition-colors whitespace-nowrap shrink-0"
-            >
-              {isFullscreenActive ? (
-                <Minimize2 className="w-4 h-4" aria-hidden="true" />
-              ) : (
-                <Maximize2 className="w-4 h-4" aria-hidden="true" />
-              )}
-              <span className="hidden sm:inline">
-                {isFullscreenActive ? 'Sair tela cheia' : 'Tela cheia'}
-              </span>
-            </button>
           </nav>
 
           <div className="shrink-0">
@@ -1248,16 +1199,6 @@ export default function App() {
 
                 {effectiveGameState === 'PLAYING' && effectiveCurrentPlayer && (
                   <>
-                    <DiceControl
-                      value={effectiveDiceValue}
-                      rolling={effectiveTurnPhase === 'ROLLING'}
-                      canRoll={effectiveTurnPhase === 'READY_TO_ROLL' && isMyTurn}
-                      playerName={effectiveCurrentPlayer.name}
-                      isBotTurn={effectiveCurrentPlayer.isBot}
-                      isRemoteTurn={isRemoteTurn}
-                      onRoll={dispatchRoll}
-                    />
-
                     <div className="bg-white border-2 border-[#D9E2EC] rounded-2xl px-4 py-3.5 space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs font-medium text-[#64748B]">Andamento da jogada</p>
@@ -1414,50 +1355,6 @@ export default function App() {
       )}
 
       {showRules && <RulesModal onClose={() => setShowRules(false)} />}
-
-      {isMobilePortrait && !dismissedPortraitNotice && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/65 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="portrait-orientation-title"
-        >
-          <div className="w-full max-w-sm bg-white border-2 border-[#1E293B] rounded-2xl p-6 text-center shadow-2xl space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE] mx-auto flex items-center justify-center">
-              <RotateCw className="w-6 h-6" aria-hidden="true" />
-            </div>
-            <div className="space-y-1.5">
-              <h2 id="portrait-orientation-title" className="text-lg font-bold text-[#1E293B]">
-                Melhor visão com tela deitada
-              </h2>
-              <p className="text-sm text-[#475569] leading-relaxed">
-                Gire o aparelho na horizontal ou toque abaixo para abrir o tabuleiro em tela cheia deitada.
-              </p>
-            </div>
-            <div className="space-y-2 pt-1">
-              <button
-                type="button"
-                onClick={async () => {
-                  await enterLandscapeFullscreen();
-                  setIsFullscreenActive(isNativeFullscreen());
-                  setDismissedPortraitNotice(true);
-                }}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors whitespace-nowrap shrink-0"
-              >
-                <Maximize2 className="w-4 h-4" aria-hidden="true" />
-                <span>Abrir em Tela Cheia Deitada</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDismissedPortraitNotice(true)}
-                className="w-full py-2 px-4 rounded-xl text-xs font-semibold text-[#475569] hover:text-[#1E293B] hover:bg-[#F1F5F9] transition-colors whitespace-nowrap shrink-0"
-              >
-                Continuar mesmo assim
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
