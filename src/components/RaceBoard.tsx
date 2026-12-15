@@ -9,6 +9,7 @@ const WOOD_BACKDROP_SRC = '/src/assets/images/tabletop_wood_backdrop_17971777457
 const LANDSCAPE_BACKDROP_SRC = '/src/assets/images/cartoon_board_landscape_1797181258634.jpg';
 const START_EMBLEM_SRC = '/src/assets/images/cartoon_start_emblem_1797181258754.jpg';
 const HEAVEN_EMBLEM_SRC = '/src/assets/images/cartoon_heaven_emblem_1797181259361.jpg';
+const BOARD_LOGO_SRC = '/assets/logo-atos.png';
 
 interface RaceBoardProps {
   spaces: BoardSpace[];
@@ -381,6 +382,7 @@ export function RaceBoard({
   const [inspectedIndex, setInspectedIndex] = useState<number | null>(null);
   const [woodLoaded, setWoodLoaded] = useState(true);
   const [landscapeLoaded, setLandscapeLoaded] = useState(true);
+  const [logoLoaded, setLogoLoaded] = useState(true);
 
   const trailSet = new Set(pathTrail);
 
@@ -518,6 +520,9 @@ export function RaceBoard({
                 <filter id="pawn3d-shadow" x="-40%" y="-40%" width="180%" height="180%">
                   <feDropShadow dx="2" dy="4" stdDeviation="2.6" floodColor="#0F172A" floodOpacity="0.34" />
                 </filter>
+                <filter id="logo-glow" x="-15%" y="-15%" width="130%" height="130%">
+                  <feDropShadow dx="0" dy="0" stdDeviation="2.4" floodColor="#FFFFFF" floodOpacity="0.92" />
+                </filter>
                 <radialGradient id="heaven-halo" cx="50%" cy="50%" r="50%">
                   <stop offset="0%" stopColor="#FDE047" stopOpacity="0.88" />
                   <stop offset="60%" stopColor="#F59E0B" stopOpacity="0.25" />
@@ -565,6 +570,21 @@ export function RaceBoard({
                   height={VIEW_H}
                   preserveAspectRatio="none"
                   onError={() => setLandscapeLoaded(false)}
+                />
+              )}
+
+              {/* Logo Rede Apostólica Atos sem fundo no canto inferior direito do tabuleiro */}
+              {logoLoaded && (
+                <image
+                  href={BOARD_LOGO_SRC}
+                  x={1038}
+                  y={738}
+                  width={146}
+                  height={144}
+                  preserveAspectRatio="xMidYMid meet"
+                  filter="url(#logo-glow)"
+                  pointerEvents="none"
+                  onError={() => setLogoLoaded(false)}
                 />
               )}
 
